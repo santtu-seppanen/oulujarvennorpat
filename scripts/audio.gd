@@ -54,6 +54,11 @@ const FILES := {
 	"axe": [["axe_0.wav", "axe_1.wav", "axe_2.wav", "axe_3.wav", "axe_4.wav", "axe_5.wav"], false],
 	"fart": [["fart_0.wav", "fart_1.wav", "fart_2.wav"], false],
 	"shotgun": [["shotgun.wav"], false],
+	# Normipäivästä (USC / Sunset Editorial, Red Library, CC0): muskeliveneen V8 kerroksina (moottori.gd) ja roiskeet.
+	"muskelivene_tyhja": [["muskelivene_tyhja.ogg"], true],
+	"muskelivene_ajo": [["muskelivene_ajo.ogg"], true],
+	"muskelivene_kaynnistys": [["muskelivene_kaynnistys.ogg"], false],
+	"airo_kova": [["airo_kova_0.ogg", "airo_kova_1.ogg", "airo_kova_2.ogg", "airo_kova_3.ogg", "airo_kova_4.ogg"], false],
 }
 
 

@@ -77,6 +77,7 @@ class CrawlBrain:
 var scores := {}  # hahmon indeksi -> pisteet tässä erässä
 var last_point := {}  # viimeisin piste: {w: voittaja, why: syy, hitter, target} (testit)
 var _crawl := {}  # hahmo -> {pelvis, phase, t, tail (pivot)}
+var _walk_in := {}  # hahmo -> {tail, ba}: häntä valmiina piilossa, hahmo kävelee vielä kentälle
 var _bounces := 0
 var _since := 0.0  # aikaa viimeisestä lyönnistä
 var _server := -1  # syöttäjä (edellisen pisteen voittaja)
@@ -294,7 +295,7 @@ func _on_record() -> void:
 
 # --- Konttaus ja häntä ------------------------------------------------------------------------------------------
 
-## Häntä takapuoleen ja hahmo nelinkontin (on_foot.gd crawl).
+## Häntä takapuoleen (piiloon). Hahmo kävelee kentälle pystyssä ja menee nelinkontin vasta kentällä (_start_crawl).
 func _give_item(b: CharacterBody3D) -> Node3D:
 	var ch: Node3D = b.body()
 	var sk: Skeleton3D = ch.skeleton
@@ -314,14 +315,27 @@ func _give_item(b: CharacterBody3D) -> Node3D:
 	var pivot := Node3D.new()
 	holder.add_child(pivot)
 	pivot.add_child(_paddle(b))
-	_crawl[b] = {"pelvis": ch.bone_position("pelvis"), "phase": 0.0, "t": randf() * 10.0, "tail": pivot,
-		"ba": ba}
+	ba.visible = false
+	_walk_in[b] = {"tail": pivot, "ba": ba}
+	if in_field(b.global_position, 0.3):
+		_start_crawl(b)
+	return ba
+
+
+## Kentällä: häntä näkyviin ja hahmo nelinkontin (on_foot.gd crawl).
+func _start_crawl(b: CharacterBody3D) -> void:
+	var w: Dictionary = _walk_in.get(b, {})
+	if w.is_empty():
+		return
+	_walk_in.erase(b)
+	var ch: Node3D = b.body()
+	(w.ba as Node3D).visible = true
+	_crawl[b] = {"pelvis": ch.bone_position("pelvis"), "phase": 0.0, "t": randf() * 10.0, "tail": w.tail, "ba": w.ba}
 	b.crawl = self
 	ch.clear_ik()
 	ch.set_override("neck_01", Vector3.RIGHT, 0.7)  # pää ylös katsomaan eteen
 	ch.set_override("Head", Vector3.RIGHT, 0.4)
 	ch.play("Idle", 0.2)
-	return ba
 
 
 ## Häntäluun kohta hahmon avaruudessa: ristiluun takapinta lantion luun korkeudella pakaravaon yläpuolella (rungon verkosta).
@@ -400,6 +414,7 @@ func _end_crawl(b: CharacterBody3D) -> void:
 	if b.crawl == self:
 		b.crawl = null
 	_crawl.erase(b)
+	_walk_in.erase(b)
 	_hit_done.erase(b)
 	var ch: Node3D = b.body()
 	ch.clear_ik()
@@ -515,6 +530,8 @@ func act() -> void:
 	if me.is_empty():
 		return
 	var b: CharacterBody3D = me.body
+	if not _crawl.has(b):
+		return  # vielä matkalla kentälle
 	if _state == "idle":
 		if _server >= 0 and _server != me.i and spots.has(_server):
 			game.toast("Syöttövuoro: %s." % Porukka.CREW[_server].name, 2.0)
@@ -680,6 +697,9 @@ func _physics_process(delta: float) -> void:
 			return
 	if _host():
 		_update_brains()
+	for pl in players:
+		if _walk_in.has(pl.body) and in_field((pl.body as Node3D).global_position, 0.3):
+			_start_crawl(pl.body)
 	# Tietokoneen hahmot: takapuoli keskelle päin paikallaan, kohde konttaa pallon tulokohtaan.
 	var c := _spot_pos(-1)
 	for i in _brains:

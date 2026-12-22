@@ -810,7 +810,10 @@ func _bank_cover(pt: Part) -> void:
 				if changed:
 					var col := Color(0.5, 0.48, 0.45, STONE) if deck_dist(c) < 0.9 else Color(1, 1, 1, GROUND)
 					pt.quad(ps[0], ps[3], ps[2], ps[1], col)
-					f.append_array([ps[0], ps[3], ps[2], ps[0], ps[2], ps[1]])
+					# Rapun vierestä ei törmäystä: ruudun kulmat ulottuvat rapun leveydelle, ja rapun alapäässä
+					# alkuperäinen maa on askelmia korkeammalla (kaide rajaa reunan).
+					if not in_stairs(cw2, 0.35):
+						f.append_array([ps[0], ps[3], ps[2], ps[0], ps[2], ps[1]])
 			v += step
 		u += step
 	# Kivimuuri terassin reunoihin, joissa alkuperäinen maa on terassia korkeammalla.
@@ -828,6 +831,8 @@ func _bank_cover(pt: Part) -> void:
 					continue
 				if duck_dist(mid) < DUCK_W * 0.5 + 0.05:
 					continue  # pitkospuut nousevat muurin yli
+				if in_stairs(yw(mid.x, mid.y), 0.1):
+					continue  # rappu nousee muurin yli
 				var h0 := oh(yw(q0.x, q0.y)) + 0.03
 				var h1 := oh(yw(q1.x, q1.y)) + 0.03
 				if maxf(h0, h1) < DY - 0.05:
@@ -1608,7 +1613,8 @@ func _cabin(pt: Part) -> void:
 	var dc := Color(DECK.r, DECK.g, DECK.b, BOARD_V)
 	for r in [[hx, tx1, lv, tv1], [CABIN_DOOR.x - 0.5, hx, lv, -hv]]:
 		pt.bx(r[0], r[1], r[2], r[3], fy - 0.05, fy, dc)
-		pt.bx(r[0], r[1], r[2], r[3], fy - 0.35, fy - 0.05, Color(0, 0, 0, 0), true)
+	pt.bx(CABIN_DOOR.x - 0.5, hx, lv, -hv, fy - 0.35, fy - 0.05, Color(0, 0, 0, 0), true)
+	_terrace_collision(pt, [Vector2(hx, lv), Vector2(tx1, lv), Vector2(tx1, tv1), Vector2(hx, tv1)], fy)
 	var lx0 := CABIN_DOOR.x - 0.5
 	for q: Vector2 in [Vector2(tx1 - 0.1, tv1 - 0.1), Vector2(tx1 - 0.1, lv + 0.1), Vector2(hx + 0.1, tv1 - 0.1),
 			Vector2(3.7, tv1 - 0.1), Vector2(lx0 + 0.1, lv + 0.1), Vector2(lx0 + 0.1, -hv - 0.1)]:
@@ -1621,6 +1627,56 @@ func _cabin(pt: Part) -> void:
 	# Valo oven yläpuolella.
 	pt.bx(dx1 + 0.12, dx1 + 0.24, -hv - 0.12, -hv - 0.02, fy + 1.9, fy + 2.1, Color(1, 0.9, 0.7, LAMP))
 	_lamp(pt, Part.p(dx1 + 0.18, -hv - 0.4, fy + 2.0), 0.7, 6.0)
+
+
+## Ylämökin terassin törmäyslaatta (x, v -monikulmio) rapun yläpään kohdalta muotoiltuna: rappu nousee terassille
+## vinosti (n. 30°), joten suorakaiteen järven puoleinen reuna leikkaisi rapun ramppia ennen yläpäätä ja rapun
+## vasempaan laitaan jäisi 0,3 m kynnys. Laatta jaetaan rapun suuntaisilla puolitasoilla: rapun leveydeltä laatta
+## alkaa vasta rampin yläpäästä (ja jatkuu reunan yli täyttämään rampin pään ja terassin reunan välisen kolmion),
+## rapun sivuilla laatta on ennallaan.
+func _terrace_collision(pt: Part, rect: Array, fy: float) -> void:
+	var e := stair_ends()
+	var a := wc(e[0])
+	var b := wc(e[1])
+	var d := (b - a).normalized()
+	var n := Vector2(-d.y, d.x)
+	var run := (b - a).length()
+	var h := STAIR_W * 0.5 + 0.05
+	var top := d.dot(b)
+	var pieces := [
+		_clip(rect, -d, -top),
+		_clip(_clip(rect, d, top), n, n.dot(a) - h),
+		_clip(_clip(rect, d, top), -n, -n.dot(a) - h),
+		_clip(_clip(_clip(_clip([b + n * h, b + n * h + d * 0.7, b - n * h + d * 0.7, b - n * h], -d, -top),
+			d, top + 0.7), Vector2(0, 1), rect[2].y + 0.4), Vector2(0, -1), -rect[0].y),
+	]
+	for poly: Array in pieces:
+		if poly.size() < 3:
+			continue
+		var pts := PackedVector3Array()
+		for q: Vector2 in poly:
+			pts.append(Part.p(q.x, q.y, fy - 0.35))
+			pts.append(Part.p(q.x, q.y, fy - 0.05))
+		var sh := ConvexPolygonShape3D.new()
+		sh.points = pts
+		var cs := CollisionShape3D.new()
+		cs.shape = sh
+		pt.body.add_child(cs)
+
+
+## Monikulmion leikkaus puolitasoon k·q <= c (Sutherland-Hodgman).
+static func _clip(poly: Array, k: Vector2, c: float) -> Array:
+	var out := []
+	for i in poly.size():
+		var p0: Vector2 = poly[i]
+		var p1: Vector2 = poly[(i + 1) % poly.size()]
+		var i0 := k.dot(p0) <= c
+		var i1 := k.dot(p1) <= c
+		if i0:
+			out.append(p0)
+		if i0 != i1:
+			out.append(p0.lerp(p1, (c - k.dot(p0)) / (k.dot(p1) - k.dot(p0))))
+	return out
 
 
 ## Ylämökin ovi ulkoa (maailmassa): tasanteella oven edessä.

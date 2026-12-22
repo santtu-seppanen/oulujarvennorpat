@@ -14,6 +14,7 @@ signal arrived(idx: int)  # automaattiajo pääsi satamaan idx
 const B := preload("res://scripts/build.gd")
 const Terrain := preload("res://scripts/terrain.gd")
 const Chat := preload("res://scripts/chat.gd")
+const Moottori := preload("res://scripts/moottori.gd")
 
 const L := 7.0              # rungon pituus
 const W := 2.4              # leveys
@@ -63,6 +64,8 @@ var _body: Node3D
 var _cam: Camera3D
 var _cam_ready := false
 var _engine: AudioStreamPlayer3D
+var _yank := 0.0  # humala: ratin nykäisy
+var _yank_t := 4.0
 var _yaw := 0.0
 var _turn_v := 0.0
 var _pitch := 0.0
@@ -95,7 +98,7 @@ func _ready() -> void:
 	_cam.far = 9000.0
 	_cam.top_level = true
 	add_child(_cam)
-	_engine = Sfx.loop_on(self, "engine", -14.0)
+	_engine = Moottori.silmukka(self, "vene", -6.0)  # V8 kerroksina: tyhjäkäynti ja ajo (moottori.gd)
 	_engine.stream_paused = true
 
 
@@ -569,7 +572,11 @@ func board(p: CharacterBody3D) -> void:
 	p.pose = "Sitting_Idle"
 	_cam.current = true
 	_cam_ready = false
+	# Starttimoottori ja V8 käyntiin; tyhjäkäynti häivytetään sen alta esiin.
+	Sfx.play_on(self, "muskelivene_kaynnistys", -2.0)
 	_engine.stream_paused = false
+	_engine.volume_db = -30.0
+	create_tween().tween_property(_engine, "volume_db", -6.0, 1.2).set_delay(0.8)
 	_hist.clear()
 	Sfx.play("cloth", -8.0)
 
@@ -712,7 +719,14 @@ func _physics_process(delta: float) -> void:
 		fwd_in = Input.get_axis("back", "forward")
 		turn_in = Input.get_axis("right", "left")
 	var drunk: float = driver.drunk()
-	var wob := sin(_t * 0.8) * 0.4 * drunk
+	# Humala: ohjaus vaeltaa (kaksi aaltoa) ja välillä ratti nykäisee (kuten Normipäivän muskeliveneessä).
+	var dd := clampf(drunk * 1.3, 0.0, 1.0)
+	_yank_t -= delta
+	if _yank_t <= 0.0:
+		_yank_t = randf_range(2.0, 6.0) / (0.4 + dd)
+		_yank = randf_range(0.6, 1.1) * (1.0 if randf() < 0.5 else -1.0) * dd if drunk > 0.3 and not autopilot else 0.0
+	_yank = move_toward(_yank, 0.0, 1.6 * delta)
+	var wob := (sin(_t * 0.8) * 0.6 + sin(_t * 1.9 + 1.1) * 0.4) * 0.6 * dd + _yank
 	_throttle = fwd_in
 	var target := fwd_in * (MAX_SPEED if fwd_in > 0.0 else REVERSE_SPEED)
 	var rate := ACCEL if absf(fwd_in) > 0.1 else DRAG
@@ -810,7 +824,7 @@ func _finish(delta: float) -> void:
 	_splash_t -= delta
 	if sp > 6.0 and _splash_t <= 0.0:
 		_splash_t = lerpf(0.9, 0.35, clampf(sp / MAX_SPEED, 0.0, 1.0))
-		Sfx.play_on(self, "water", -14.0, randf_range(1.0, 1.4))
+		Sfx.play_on(self, "airo_kova", -11.0, randf_range(0.9, 1.15))
 	if driver != null and game != null and game.mp.online() and not remote:
 		_send_t -= delta
 		if _send_t <= 0.0:
@@ -818,5 +832,4 @@ func _finish(delta: float) -> void:
 			game.mp.send({"t": "vene_s", "s": net_state()})
 	if rider != null or remote:
 		var k := clampf(sp / MAX_SPEED, 0.0, 1.0)
-		_engine.pitch_scale = lerpf(_engine.pitch_scale, 0.5 + 0.9 * k + 0.15 * absf(_throttle), 1.0 - exp(-5.0 * delta))
-		_engine.volume_db = -14.0 + 6.0 * k
+		Moottori.kierrokset(_engine, lerpf(_engine.pitch_scale, 1.0 + 2.1 * k + 0.45 * absf(_throttle), 1.0 - exp(-4.0 * delta)))

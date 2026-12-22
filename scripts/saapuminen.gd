@@ -6,6 +6,8 @@ extends Node
 ##
 ## game on main.gd. Peli ajaa kohtausta itse (_process); traileri asettaa manual = true ja kutsuu step(delta) omalla
 ## kellollaan, antaa oman kameran (cam) ja piirtää häivytyksen (fade) itse.
+## Pelissä kohtauksen ajan soi tunnusmusiikki (baari.gd SONG_PATH), joka häipyy hiljalleen pois, kun ohjaus vapautuu;
+## trailerissa musiikki liitetään erikseen.
 
 const B := preload("res://scripts/build.gd")
 const Looks := preload("res://scripts/looks.gd")
@@ -21,6 +23,8 @@ const CARRY := 2.6
 const START_AT := 3  # ajon aloituspiste Reitti.ROUTE:ssa (n. 30 m päässä pysäköintipaikasta)
 ## Kaljakorit pinoon terassille (pihan kehys u, v) ja loppuasennot (main.gd SPAWNS).
 const CRATES_AT := Vector2(-3.4, 2.6)
+const MUSIC_DB := -4.0
+const MUSIC_FADE_OUT := 9.0  # s, ohjauksen vapautumisesta
 
 var game: Node3D
 var cam: Camera3D
@@ -44,6 +48,8 @@ var _own_cam := false
 var _smoke_done := false
 var _skip_t := 0.0
 var _shown := false
+var _music: AudioStreamPlayer
+var _music_tw: Tween
 
 
 static func y(u: float, v: float, h: float) -> Vector3:
@@ -82,6 +88,7 @@ func start() -> void:
 		_own_cam = true
 		cam.make_current()
 		game._hud.visible = false
+		_music_start()
 	if not sun_time.is_empty():
 		_set_sun()
 	else:
@@ -501,4 +508,38 @@ func _end() -> void:
 	if sun_time.is_empty():
 		game.sun.t_utc = _saved_t
 		game.sun._update(true)
+	_music_fade_out()
 	finished.emit()
+
+
+## Tunnusmusiikki alusta (Music-väylä), lyhyt häivytys sisään.
+func _music_start() -> void:
+	var path: String = game.baari.SONG_PATH
+	if not ResourceLoader.exists(path):
+		return
+	if _music == null:
+		_music = AudioStreamPlayer.new()
+		_music.bus = "Music"
+		_music.process_mode = Node.PROCESS_MODE_ALWAYS  # soi myös valikon tauon aikana
+		var st: AudioStream = (load(path) as AudioStream).duplicate()
+		if st is AudioStreamMP3:
+			(st as AudioStreamMP3).loop = false
+		_music.stream = st
+		add_child(_music)
+	if _music_tw != null:
+		_music_tw.kill()
+	_music.volume_db = -30.0
+	_music.play()
+	_music_tw = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_music_tw.tween_property(_music, "volume_db", MUSIC_DB, 1.5)
+
+
+## Ohjaus vapautui: musiikki häipyy pikkuhiljaa pois ja pysähtyy.
+func _music_fade_out() -> void:
+	if _music == null or not _music.playing:
+		return
+	if _music_tw != null:
+		_music_tw.kill()
+	_music_tw = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_music_tw.tween_property(_music, "volume_db", -50.0, MUSIC_FADE_OUT)
+	_music_tw.tween_callback(_music.stop)

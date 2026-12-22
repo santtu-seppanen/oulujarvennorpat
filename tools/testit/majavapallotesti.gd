@@ -86,16 +86,22 @@ func _process(delta: float) -> bool:
 				check(str(it.get("text", "")).contains("majavapallo"), "kehote: %s" % it.get("text", ""))
 				it.cb.call()
 				check(mj.active and mj.players.size() == 4, "peli alkoi, mukana %d" % mj.players.size())
-				var crawling := 0
+				# Kentän ulkopuolelta tulevat kävelevät pystyssä ja menevät kontilleen vasta kentällä.
 				for pl in mj.players:
-					if (pl.body as CharacterBody3D).crawl == mj and pl.item != null:
-						crawling += 1
-				check(crawling == 4, "kaikki konttaavat häntä takapuolessa (%d)" % crawling)
+					var b: CharacterBody3D = pl.body
+					var inside: bool = M.in_field(b.global_position, 0.3)
+					check((b.crawl == mj) == inside and pl.item != null,
+						"%s %s" % [pl.i, "konttaa kentällä" if inside else "kävelee kentälle pystyssä"])
 				next()
 		2:
 			var ready: Array = mj.players.filter(func(pl: Dictionary) -> bool: return not mj._brains.has(pl.i) or mj._brains[pl.i].ready)
 			if ready.size() == 4:
 				print("kaikki paikoillaan %.1f s" % t)
+				var crawling := 0
+				for pl in mj.players:
+					if (pl.body as CharacterBody3D).crawl == mj and (pl.item as Node3D).visible:
+						crawling += 1
+				check(crawling == 4, "kaikki konttaavat häntä takapuolessa (%d)" % crawling)
 				check(true, "tietokoneen hahmot kentälle")
 				_to_spot()
 				next()

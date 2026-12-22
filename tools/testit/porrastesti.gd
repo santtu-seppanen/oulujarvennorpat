@@ -1,6 +1,6 @@
 extends SceneTree
 ## Portaiden testi (headless): godot --headless --fixed-fps 60 --path . -s tools/testit/porrastesti.gd
-## Pelaaja kävelee mökin kaikki portaat ylös ja alas pelkällä eteenpäin-syötteellä, hyppäämättä: päärappu
+## Pelaaja kävelee mökin kaikki portaat (päärapun myös laitoja pitkin) ylös ja alas pelkällä eteenpäin-syötteellä, hyppäämättä: päärappu
 ## terassilta ylämökille, rantaportaat, laiturin portaat ja ylämökin metsäportaat.
 
 class Walk:
@@ -43,10 +43,14 @@ func v3(p: Vector2, y: float) -> Vector3:
 func build() -> void:
 	var e: Array = M.stair_ends()
 	var dir: Vector2 = (e[1] - e[0]).normalized()
+	var side := Vector2(-dir.y, dir.x)
 	var fy: float = M.floor_y()
 	var dy: float = M.DY
 	var pairs := [
 		["päärappu terassilta ylämökille", v3(e[0] - dir * 0.8, dy), v3(e[1] + dir * 0.8, fy)],
+		# Rappu nousee ylämökin terassille vinosti: myös laidat (terassin reuna ja muuri eivät saa jäädä kynnykseksi).
+		["päärappu vasen laita", v3(e[0] - dir * 0.8 + side * 0.4, dy), v3(e[1] + dir * 0.8 + side * 0.4, fy)],
+		["päärappu oikea laita", v3(e[0] - dir * 0.8 - side * 0.4, dy), v3(e[1] + dir * 0.8 - side * 0.4, fy)],
 		["rantaportaat", v3(M.yw(-8.0, 4.4), 0.0), v3(M.yw(-8.0, 1.0), dy)],
 		["laiturin portaat", v3(M.yw(-2.2, 6.8), 0.42), v3(M.yw(-2.2, 3.5), dy)],
 		["ylämökin metsäportaat", M.cabin_steps_foot(), v3(M.cw(3.4, -2.5), fy)],

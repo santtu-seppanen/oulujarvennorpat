@@ -83,7 +83,7 @@ lämmitys haloilla).
 ## Äpätin satama ja muskelivene
 
 - **Äpätin venesatama (`scripts/satama.gd`):** Äpätin niemen länsipuolen lahdessa maavallin (niemen harjanteen) takana (n. 120 m itään ja 25 m pohjoiseen mökiltä, tien vasemmalla puolella) on oikea pienvenesatama: pitkä pääsilta T-päällä (kansi 0,75 m vedenpinnan yläpuolella), sivulaituri pienveneille, soutuveneitä ja alumiinimoottoriveneitä kiinni laitureissa ja poijuissa, rannassa punamullattu venevaja, nostoramppi, kumoon käännettyjä veneitä telineillä, tynnyreitä, polttoainepumppu, pelastusrengas, lamput (yöllä päällä) ja kyltti "ÄPÄTIN VENESATAMA". Muskeliveneen paikka on pääsillan itäkyljessä. Mökkilaituri (kansi 0,42 m) on muskeliveneelle liian matala, joten sinne ei telakoida; se jää kumiveneelle. Kartalla "Äpätin venesatama (maavallin takana)".
-- **Muskelivene (`scripts/muskelivene.gd`, toteutus Normipäivä Saloisissa -pelin muskeliveneestä):** punavalkoinen nopea moottorivene (7 x 2,4 m, perämoottori "300", rattiin kääntyvä ratti, tuulilasi, istuimet, vanavesi ja keulan roiskeet). Vene on aina jossain satamassa: aluksi Äpätin venesatamassa pääsillan kyljessä. E laiturilla veneen luona nousee kuljettajaksi (pelaaja istuu oikealle penkille), W/S kaasu ja peruutus (huippu n. 60 km/h), A/D ohjaa, V vaihtaa näkymää, ja humala heiluttaa ohjausta. Keula nousee kiihdyttäessä, vene kallistuu käännöksessä, moottoriääni seuraa vauhtia. Kompassi osoittaa toiseen satamaan. **G kytkee automaattiajon** toiseen satamaan: vene liukuu laiturista irti, ajaa A*-reittiä syvässä vedessä (rannasta ja laiturirakenteista pidetään etäisyyttä) ja telakoituu itse. Rannan esto: rungon ympärillä pitää olla 4 m syvää vettä (satamapaikan lähellä 0,8 m), joten venettä ei saa jumiin Happy Beachin matalikolle.
+- **Muskelivene (`scripts/muskelivene.gd`, toteutus Normipäivä Saloisissa -pelin muskeliveneestä):** punavalkoinen nopea moottorivene (7 x 2,4 m, perämoottori "300", rattiin kääntyvä ratti, tuulilasi, istuimet, vanavesi ja keulan roiskeet). Vene on aina jossain satamassa: aluksi Äpätin venesatamassa pääsillan kyljessä. E laiturilla veneen luona nousee kuljettajaksi (pelaaja istuu oikealle penkille), W/S kaasu ja peruutus (huippu n. 60 km/h), A/D ohjaa, V vaihtaa näkymää, ja humala heiluttaa ohjausta (ohjaus vaeltaa ja ratti nykäisee välillä). Keula nousee kiihdyttäessä, vene kallistuu käännöksessä. Ääni Normipäivästä: starttimoottori ja V8 kerroksina (tyhjäkäynti ja ajo, `scripts/moottori.gd`) kierrosten mukaan, ja vauhdissa keula iskee aaltoihin. Kompassi osoittaa toiseen satamaan. **G kytkee automaattiajon** toiseen satamaan: vene liukuu laiturista irti, ajaa A*-reittiä syvässä vedessä (rannasta ja laiturirakenteista pidetään etäisyyttä) ja telakoituu itse. Rannan esto: rungon ympärillä pitää olla 4 m syvää vettä (satamapaikan lähellä 0,8 m), joten venettä ei saa jumiin Happy Beachin matalikolle.
   - **Vene kulkee vain syvässä vedessä** (pohja alle -0,4 m: keula, perä, kyljet ja keskipiste tarkistetaan) ja törmää laitureihin ja lohkareisiin; matalikolle ei pääse.
   - **Veneen voi jättää vain satamaan:** E ajaessa telakoi Äpätin venesatamaan tai Happy Beachin laiturille (alle 12 m paikasta ja alle 3 m/s), vene liukuu paikalleen ja pelaaja nousee laiturille. Muualla E antaa ilmoituksen; mökkilaiturin lähellä: "Mökkilaituri on liian matala muskeliveneelle". Vene jää sinne, mihin sen jättää, eli Happy Beachin laiturilta voi ajaa takaisin Äpättiin. R tai hahmon vaihto palauttaa veneen Äpätin satamaan.
   - **Happy Beachin laituri** (`happybeach.gd` `jetty_mooring`): venepaikka laiturin kaakkoispuolella, vesi yli 0,5 m syvää. Matka Äpätistä n. 540 m (reitti kulkee koko matkan vähintään 0,67 m syvässä vedessä, testattu).
@@ -102,6 +102,7 @@ sanat ja tyylikehotteen Popeda-henkiselle suomirock-kappaleelle; `tools/traileri
 
 **Saapumiskohtaus:** uuden pelin alussa (valikko: Aloita peli) norpat ajavat torstai-iltana mökin pihaan (sauna on kylmä), nostavat kaljakorit takakontista,
 kantavat ne terassille ja kaikki heittävät vaatteet pois; kiuas jää sammuksiin, ja tulen pelaaja sytyttää itse. E tai välilyönti ohittaa.
+Kohtauksen ajan soi tunnusmusiikki (Oulujärven norpat), joka häipyy hiljalleen pois (9 s), kun ohjaus vapautuu.
 
 ## Pankkiautomaatti, yöunet ja saunan sytytys
 
@@ -232,7 +233,7 @@ moninpelissä pallo kulkee koneelta toiselle kuten tenniksessä. F lopettaa. Tes
 
 Spartan pinkipongin kentän vieressä ylämökin edessä on oma majavapallokenttä: 8 × 6 m ruohoa valkoisine rajoineen,
 keskiympyrä ja kyltti, jossa näkyy pisin ralli (`scripts/majavapallo.gd`, pohjana `pallopeli.gd`). Kentällä E aloittaa,
-ja kaikki konttaavat nelinkontin: takapuoleen kiinnitetty pingismaila on majavan häntä. Pöytää ei ole.
+ja kukin kävelee kentälle ja menee siellä nelinkontin: takapuoleen kiinnitetty pingismaila on majavan häntä. Pöytää ei ole.
 - Pallo lyödään hännällä ja lähtee sinne, minne takapuoli osoittaa, joten pelaajat ovat takapuolet keskelle päin.
   E läimäisee: lantio työntyy taakse ja häntä nousee palloa kohti. Konttaaja liikkuu hitaasti (W/S, A/D kääntää).
 - Pallo saa pompata ruohossa kerran (myös suoraan ilmasta saa lyödä); keltainen rengas näyttää omalle vuorolle tulevan
@@ -301,8 +302,8 @@ Markon pyttipannu tarjoillaan ulos etuterassin tarjoilupöydälle (`scripts/tarj
 tekee klo 12 aamupalaksi pyttipannun ja klo 20 pihvit grillikatoksen kaasugrillillä, ja pelaaja-Marko paistaa ja grillaa ne itse
 (`scripts/grilli.gd`; vain Marko saa grillata). Kahvista kiitellään Barista Saloselle ja ruoasta Michelin Markolle.
 
-Mökin pihalla odottaa yksityiskohtaisemmaksi mallinnettu farmariauto (`scripts/auto.gd`; ritilä, valot, peilit, sisustus, pyörien
-vanteet), joka kiihtyy tiellä 80 km/h:hon (0–80 n. 8 s; ohjaus tarkentuu vauhdissa, näkökenttä laajenee). Soratiet ovat leveämpiä ja
+Mökin pihalla odottaa tummanvihreä Volvo 240 farmari (`scripts/auto.gd`; kori Normipäivän tarkemmista autoista
+`scripts/vehicles.gd`: maalipinta, lasit, pilarit, sisusta, valot, vanteet ja rekisterikilvet), joka kiihtyy tiellä 80 km/h:hon (0–80 n. 8 s; ohjaus tarkentuu vauhdissa, näkökenttä laajenee). Soratiet ovat leveämpiä ja
 kuperia (ojan puoleiset luiskat). E rattiin, porukka tulee kyytiin. W/S kaasu ja jarru, A/D ohjaa,
 välilyönti käsijarru, H torvi, V kuljettajan näkymä, **G automaattiajo** reitin päähän (n. 850 m, Äpätintietä pitkin), E ulos.
 Humalassa saa ajaa, mutta ajaminen vaikeutuu koko ajan (auto vaeltaa, ohjaus yli- ja alikorjaa, kovassa humalassa ohjaus kääntyy väärin päin; automaattiajokin heiluu). Äpätintien suoralle osuudelle on tehty soratien kumpareita, joiden yli kovaa ajettaessa auto lentää. Moninpelissä yksi nousee rattiin ja muut pelaajat sekä tietokoneen hahmot imetään kyytiin; chat (Enter) ja äänilinkki (mikki) toimivat ajon ajan, ja kuplat näkyvät auton päällä; kuski lähettää auton tilan (auto, auto_s) ja kaikki nousevat ulos, kun hän pysäyttää. Testit: `tools/testit/autotesti.gd`, `ajotesti.gd` (käsiajo näppäimillä) ja `automoninpeli.gd`.

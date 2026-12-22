@@ -24,6 +24,9 @@
 | wind.ogg | "Wind whoosh loop" – https://opengameart.org/content/wind-whoosh-loop |
 | grunt_0–2.wav, groan_0–1.wav | "Male Grunt/Yelling sounds" (HaelDB, CC0) – https://opengameart.org/content/male-gruntyelling-sounds (leikattu) |
 | horn.wav | "Car signal" – https://opengameart.org/content/car-signal |
+| muskelivene_kaynnistys.ogg, muskelivene_tyhja.ogg | "Boat Motor Starting, Idling" (USC / Sunset Editorial, Red Library) – https://archive.org/download/Red_Library_Boats/R05-48-Boat%20Motor%20Starting%2C%20Idling.flac (Normipäivästä, leikattu) |
+| muskelivene_ajo.ogg | "Medium Boat Motor" (USC / Sunset Editorial, Red Library) – https://archive.org/download/Red_Library_Boats/R05-45-Medium%20Boat%20Motor.flac (Normipäivästä, leikattu) |
+| airo_kova_0–4.ogg | "Rowing or Rapids" (USC / Sunset Editorial, Red Library) – https://archive.org/download/Red_Library_Water_2/R23-42-Rowing%20or%20Rapids.flac (Normipäivästä, leikattu) |
 | fart_0–2.wav | "Gastric Distress" (LFA) – https://opengameart.org/content/gastric-distress (leikattu) |
 
 - saw_0–7.wav (pokasahan vedot) ja axe_0–5.wav (kirveen iskut pölkkyyn): CC0, leikattu pidemmistä äänitteistä.
