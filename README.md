@@ -19,7 +19,7 @@ Jaakko tai Jukka) ja ajankohta; muita ohjaa tietokone.
 | A / D | käänny |
 | Shift | juokse (kuluttaa kuntoa), uidessa ui nopeammin |
 | Välilyönti | hyppää |
-| E | nouse kumiveneeseen / veneestä; veneessä W/S soutaa, A/D kääntää ja Q aloittaa tutkimusmatkan viinakätkölle; alamökissä istu lauteille, heitä löylyä, paista pyttipannua (Marko), keitä aamukahvit (Jukka), istu pöytään; halkovajassa halot syliin ja löylyhuoneessa halko kiukaaseen (sammunut kiuas sytytetään minipelillä); ylämökin ovella päikkärit; mustikkamättäällä syö mustikoita; nuotiolla grillikatoksen takana makkaranpaisto (E) ja "Muistatko kun" -tarinat (Q); keittiön pöydässä Q: ysäritrivia; ylämökin edessä Spartan pinkiponki (syötä ja lyö) ja sen vieressä majavapallo (läimäise pallo hännällä); vedessä alamökin edustalla amerikanpallo (amerikkalaisen jalkapallon heittely: heitä ja ota kiinni) |
+| E | nouse kumiveneeseen / veneestä; veneessä W/S soutaa, A/D kääntää ja Q aloittaa tutkimusmatkan viinakätkölle; alamökissä istu lauteille, heitä löylyä, paista pyttipannua (Marko), keitä aamukahvit (Jukka), istu pöytään; halkovajassa halot syliin ja löylyhuoneessa halko kiukaaseen (sammunut kiuas sytytetään minipelillä); ylämökin ovella päikkärit; mustikkamättäällä syö mustikoita; nuotiolla grillikatoksen takana makkaranpaisto (E) ja "Muistatko kun" -tarinat (Q); keittiön pöydässä Q: ysäritrivia; ylämökin edessä Spartan pinkiponki (syötä ja lyö) ja sen vieressä majavapallo (lyö pallo lanteita heilauttamalla); vedessä alamökin edustalla amerikanpallo (amerikkalaisen jalkapallon heittely: heitä ja ota kiinni) |
 | A / D (minipelissä) | pöydässä ja lauteilla katse kääntyy (myös hiiren oikea nappi pohjassa korttipöydässä) |
 | Q | kätköllä (saunan takana, rannan rinteessä tai tutkimusmatkan kätköllä) huikka viinaa (E = olut); huussin ovella kakkonen (E = ykkönen); ylämökin ovella vaatteet päälle tai pois (Happy Beachille lähdetään puettuna); veneessä tutkimusmatka viinakätkölle (uudelleen Q keskeyttää) |
 | F | lopettaa huussin minipelin, rinteeseen virtsaamisen, rantatenniksen, majavapallon tai pallon heittelyn |
@@ -233,15 +233,17 @@ moninpelissä pallo kulkee koneelta toiselle kuten tenniksessä. F lopettaa. Tes
 
 Spartan pinkipongin kentän vieressä ylämökin edessä on oma majavapallokenttä: 8 × 6 m ruohoa valkoisine rajoineen,
 keskiympyrä ja kyltti, jossa näkyy pisin ralli (`scripts/majavapallo.gd`, pohjana `pallopeli.gd`). Kentällä E aloittaa,
-ja kukin kävelee kentälle ja menee siellä nelinkontin: takapuoleen kiinnitetty pingismaila on majavan häntä. Pöytää ei ole.
-- Pallo lyödään hännällä ja lähtee sinne, minne takapuoli osoittaa, joten pelaajat ovat takapuolet keskelle päin.
-  E läimäisee: lantio työntyy taakse ja häntä nousee palloa kohti. Konttaaja liikkuu hitaasti (W/S, A/D kääntää).
+ja kukin kävelee kentälle ja menee siellä nelinkontin: pakaroiden väliin asetettu pingismaila on majavan häntä (varsi
+pakaravaossa selän suuntaisesti taakse, lapa vaakana leveä puoli ylöspäin). Pöytää ei ole.
+- Pallo lyödään lanteita heilauttamalla ja lähtee sinne, minne takapuoli osoittaa, joten pelaajat ovat takapuolet
+  keskelle päin. E heilauttaa lanteita: vartalo kallistuu pallon puolelle, lantio työntyy taakse ja lapa nousee
+  palloa kohti. Konttaaja liikkuu hitaasti (W/S, A/D kääntää).
 - Pallo saa pompata ruohossa kerran (myös suoraan ilmasta saa lyödä); keltainen rengas näyttää omalle vuorolle tulevan
   pallon ensimmäisen pompun. Toinen pomppu, kentältä karkaaminen tai lyömättä jääminen antaa pisteen viimeksi lyöneelle;
   ensimmäisellä pompulla rajojen yli mennyt lyönti antaa pisteen kohteelle. 11 pistettä voittaa erän, ja syöttää
   edellisen pisteen voittaja.
 - Pingispallo on kevyt: lentoradassa on ilmanvastus (sama laskenta kaikilla koneilla). Tietokoneen hahmot konttaavat
-  niin, että häntä on pallon tulokohdassa; humala heikentää osumia. F lopettaa.
+  niin, että maila on pallon tulokohdassa; humala heikentää osumia. F lopettaa.
 - Moninpelissä kuten muissa pallopeleissä: lyönnit ja pisteet kaikille, tilanne ja pisteet hostilta.
 
 Testi: `tools/testit/majavapallotesti.gd` (`--headless --fixed-fps 60`), kuvakaappaukset `tools/testit/majavapallo_kuvat.gd`.

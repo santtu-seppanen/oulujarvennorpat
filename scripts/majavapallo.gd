@@ -1,13 +1,14 @@
 extends "res://scripts/pallopeli.gd"
 ## Majavapallo Spartan pinkipongin kentän vieressä ylämökin edessä: pelaajat konttaavat nelinkontin, ja takapuoleen
-## kiinnitetty pingismaila on majavan häntä. Pingispalloa läimäytetään hännällä pelaajalta toiselle; pöytää ei ole,
+## pakaroiden väliin asetettu pingismaila on majavan häntä: varsi pakaravaossa, maila pystyssä. Pingispalloa lyödään
+## lanteita heilauttamalla pelaajalta toiselle; pöytää ei ole,
 ## vaan oma ruohokenttä valkoisine rajoineen.
 ## - Pallo lähtee sinne, minne takapuoli osoittaa: pelaajat ovat kentällä takapuolet keskelle päin, ja kohteeksi
 ##   valitaan se, joka on lähimpänä takapuolen suuntaa.
 ## - Pallo saa pompata ruohossa kerran ennen paluuta (myös suoraan ilmasta saa lyödä). Jos pallo pomppaa toisen
 ##   kerran, karkaa kentältä tai jää lyömättä, piste menee viimeksi lyöneelle. Jos lyönti menee ensimmäisellä
 ##   pompulla rajojen yli, piste menee kohteelle. 11 pistettä voittaa erän; pisin ralli on kentän ennätys.
-## - Syöttää edellisen pisteen voittaja (alussa aloittaja). Tietokone syöttää itse, ihminen lyö häntäläimäyksellä.
+## - Syöttää edellisen pisteen voittaja (alussa aloittaja). Tietokone syöttää itse, ihminen lyö lanteita heilauttamalla.
 ## - Pingispallo on kevyt: ilmanvastus hidastaa sitä selvästi (lentorata lasketaan samalla askeleella kaikilla koneilla).
 ## Moninpeli kuten pallopeli.gd: lyönnit (mj_hit) ja pisteet (mj_miss: voittaja ja syy) kaikille, tilanne (mj_state)
 ## hostilta.
@@ -24,15 +25,19 @@ const WIN := 11
 const HIP_H := 0.5
 const PITCH := -1.32
 const STRIDE := 0.15
-# Häntä: maila kiinni häntäluussa. Kulma vaakatasosta (positiivinen ylös): levossa roikkuu, läimäys nostaa taakse ylös.
-const TAIL_REST := -0.8
-const TAIL_SLAP := 1.45
-const HANDLE := 0.1  # varren pituus
+# Häntä: mailan varsi pakaroiden välissä selän suuntaisesti taakse, lapa vaakana leveä puoli ylöspäin (kuin majavan
+# häntä). Lyönti heilauttaa lanteita: vartalo kallistuu pallon puolelle (HIP_ROLL) ja lantio työntyy taakse, jolloin
+# lapa nousee palloa kohti (TAIL_SWING rad).
+const TAIL_SWING := 1.05
+const HIP_ROLL := 0.22
+const HANDLE := 0.13  # varren pituus (tyvi pakaroiden välissä, näkyvissä noin 10 cm)
+const CLEFT_Y := 0.06  # varren tyvi näin paljon lantion luun alapuolella (pakaravaon syvin kohta)
+const CLEFT_IN := 0.015  # ja näin paljon vaon pohjan sisällä
 const BLADE_R := 0.076  # lavan säde (oikea pingismaila 15 x 16 cm)
-const BLADE_C := HANDLE + 0.07  # lavan keskipiste häntäluusta
-const REACH := 0.7  # läimäys osuu, kun pallo on näin lähellä häntäluuta takapuolen puolella (häntä kääntyy palloa kohti)
+const BLADE_C := HANDLE + 0.07  # lavan keskipiste varren tyvestä
+const REACH := 0.7  # lyönti osuu, kun pallo on näin lähellä varren tyveä takapuolen puolella (maila kääntyy palloa kohti)
 const REACH_UP := 1.05  # ja korkeintaan näin korkealla maasta
-const HIT_FROM := 0.12  # läimäyksen osuva osa (SWING_T:n osuutena)
+const HIT_FROM := 0.12  # lanteiden heilautuksen osuva osa (SWING_T:n osuutena)
 const HIT_TO := 0.75
 
 # Pallo: 40 mm pingispallo (piirretään 50 mm, jotta näkyy), ilmanvastus a = -K |v| v.
@@ -96,14 +101,14 @@ func _init() -> void:
 	save_path = "user://majavapallo.cfg"
 	unit = "lyöntiä"
 	unit_gen = "lyönnin"
-	hit_verb = "läimäise"
+	hit_verb = "heilauta lanteita"
 	fall_text = "Piste"
-	start_text = "Konttaa, käännä takapuoli kaveria kohti ja läimäise pallo hännällä. Pallo saa pompata kerran."
+	start_text = "Konttaa, käännä takapuoli kaveria kohti ja lyö pallo heilauttamalla lanteita. Pallo saa pompata kerran."
 	ball_r = 0.025
 	swing_amp = 0.0  # käsi ei heilu: lyödään hännällä
 	hit_sound = ["axe", -15.0, 3.3]
 	lines_miss = ["Häntä jäi jumiin!", "Voi majava!", "Ei osunut peppuun.", "Ruoho hidasti!"]
-	lines_good = ["Hyvä läimäys!", "Majavat vauhdissa!", "Peppu kunnossa!", "Pitkä ralli!"]
+	lines_good = ["Hyvä heilautus!", "Majavat vauhdissa!", "Peppu kunnossa!", "Pitkä ralli!"]
 
 
 # --- Kenttä ---------------------------------------------------------------------------------------------------
@@ -314,7 +319,9 @@ func _give_item(b: CharacterBody3D) -> Node3D:
 	ba.add_child(holder)
 	var pivot := Node3D.new()
 	holder.add_child(pivot)
-	pivot.add_child(_paddle(b))
+	var paddle := _paddle(b)
+	paddle.basis = Basis(Vector3.RIGHT, -(PI * 0.5 + PITCH))  # varsi taakse selän suuntaisesti, värikäs kumi ylös
+	pivot.add_child(paddle)
 	ba.visible = false
 	_walk_in[b] = {"tail": pivot, "ba": ba}
 	if in_field(b.global_position, 0.3):
@@ -338,27 +345,26 @@ func _start_crawl(b: CharacterBody3D) -> void:
 	ch.play("Idle", 0.2)
 
 
-## Häntäluun kohta hahmon avaruudessa: ristiluun takapinta lantion luun korkeudella pakaravaon yläpuolella (rungon verkosta).
+## Varren tyvi hahmon avaruudessa: pakaravaossa lantion luun alapuolella (CLEFT_Y), vähän vaon pohjan sisällä, jotta
+## varsi on pakaroiden välissä. Vaon pohja haetaan säteellä rungon verkosta keskiviivaa pitkin takaa.
 func _coccyx(ch: Node3D) -> Vector3:
 	var sk: Skeleton3D = ch.skeleton
 	var to_c: Transform3D = ch.model.transform * sk.transform
 	var pel := sk.get_bone_global_rest(sk.find_bone("pelvis")).origin
+	var y := pel.y - CLEFT_Y
 	var body: MeshInstance3D = ch.get("body_mi")
-	var back := pel.z - 0.13  # varalla: verkon edessä on +Z, joten takapinta on pienempi z
+	var back := pel.z - 0.11  # varalla: verkon edessä on +Z, joten takapinta on pienempi z
 	if body != null:
-		var vs: PackedVector3Array = body.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-		var mz := INF
-		for v in vs:
-			var q := body.transform * v
-			if absf(q.x) < 0.04 and absf(q.y - (pel.y + 0.01)) < 0.03:
-				mz = minf(mz, q.z)
-		if mz < INF:
-			back = mz
-	return to_c * Vector3(0.0, pel.y + 0.01, back - 0.012)
+		var tm: TriangleMesh = body.mesh.generate_triangle_mesh()
+		var inv := body.transform.affine_inverse()
+		var r: Dictionary = tm.intersect_ray(inv * Vector3(0.0, y, pel.z - 0.5), inv.basis * Vector3.BACK)
+		if not r.is_empty():
+			back = (body.transform * (r.position as Vector3)).z
+	return to_c * Vector3(0.0, y, back + CLEFT_IN)
 
 
-## Pingismaila: puinen lapa (punainen kumi ylhäällä, musta alla), varsi häntäluuta kohti. Pivotin kehyksessä varsi +Z
-## pitkin ja lapa XZ-tasossa (vaakana kuin majavan häntä).
+## Pingismaila: puinen lapa (värikäs kumi +Y, musta -Y), varsi tyveä kohti. Mailan omassa kehyksessä varsi +Z pitkin ja
+## lapa XZ-tasossa; _give_item kääntää sen pystyyn.
 func _paddle(b: CharacterBody3D) -> Node3D:
 	var r := Node3D.new()
 	var wood := B.mat(Color(0.82, 0.62, 0.38))
@@ -381,7 +387,7 @@ func _paddle(b: CharacterBody3D) -> Node3D:
 		rub.position = Vector3(0, s * 0.0045, BLADE_C)
 		rub.scale = blade.scale
 		r.add_child(rub)
-	# Varsi: puinen kahva, levenee lavan tyveen; tyvessä tumma pää (kiinnitys häntäluuhun).
+	# Varsi: puinen kahva, levenee lavan tyveen; tumma pää pakaroiden välissä piilossa.
 	var grip := MeshInstance3D.new()
 	grip.mesh = B.boxm(Vector3(0.026, 0.022, HANDLE))
 	grip.material_override = wood
@@ -424,7 +430,8 @@ func _end_crawl(b: CharacterBody3D) -> void:
 
 
 ## Konttausasento joka ruutu (on_foot.gd _animate): vartalo lantion ympäri vaakaan, ristikkäinen käynti (oikea käsi
-## ja vasen polvi yhtä aikaa), läimäyksessä lantio työntyy taakse ja häntä nousee.
+## ja vasen polvi yhtä aikaa), lanteet keinuvat ja maila niiden mukana. Lyönnissä lanteet heilahtavat: vartalo kallistuu
+## pallon puolelle ja lantio työntyy taakse, ja selän suuntainen maila nousee lapa edellä palloa kohti.
 func crawl_pose(b: CharacterBody3D, delta: float) -> void:
 	var st: Dictionary = _crawl.get(b, {})
 	if st.is_empty():
@@ -436,9 +443,14 @@ func crawl_pose(b: CharacterBody3D, delta: float) -> void:
 	st.t = float(st.t) + delta
 	var k := _swing_k(b)
 	var thrust := sin(k * PI)
-	var wig := sin(float(st.t) * 2.2) * 0.07 * (1.0 - moving) + sin(float(st.phase)) * 0.05 * moving
-	var basis := Basis(Vector3.UP, wig) * Basis(Vector3.RIGHT, PITCH + thrust * 0.14)
-	var hip := Vector3(0.0, HIP_H + thrust * 0.05, thrust * 0.05)
+	var aim: float = st.get("aim_yaw", 0.0) if k > 0.0 else 0.0
+	# Lanteiden keinunta (vartalon pituusakselin ympäri): levossa hidas, konttaessa askelten tahdissa, lyönnissä
+	# nopea heilautus pallon puolelle.
+	var sway := sin(float(st.t) * 2.6) * 0.09 * (1.0 - moving) + sin(float(st.phase)) * 0.06 * moving
+	var ss: float = st.get("swing_side", 1.0)
+	var roll := lerpf(sway, -ss * HIP_ROLL, thrust)
+	var basis := Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, PITCH + thrust * 0.14)
+	var hip := Vector3(0.0, HIP_H + thrust * 0.05, thrust * 0.07)
 	ch.transform = Transform3D(basis, hip - basis * (st.pelvis as Vector3))
 	var phase: float = st.phase
 	var sh_z: float = b.to_local(ch.to_global(ch.bone_position("upperarm_r"))).z
@@ -454,12 +466,11 @@ func crawl_pose(b: CharacterBody3D, delta: float) -> void:
 		var foot := Vector3(side * 0.14, 0.07 + klift, 0.42 + sn * STRIDE * moving + thrust * 0.04)
 		var knee := Vector3(side * 0.12, -0.6, -0.4)
 		ch.set_ik("leg" + sfx, "thigh" + sfx, "calf" + sfx, "foot" + sfx, _ch(b, foot), _ch(b, knee))
-	# Häntä: levossa roikkuu ja heiluu puolelta toiselle, läimäyksessä nousee taakse ylös.
-	var a := TAIL_REST + TAIL_SLAP * sin(k * PI)
-	var yaw := sin(float(st.t) * 3.1) * 0.25 * (1.0 - thrust) + sin(phase) * 0.15 * moving
-	if k > 0.0:
-		yaw = lerpf(yaw, float(st.get("aim_yaw", 0.0)), thrust)  # läimäys kääntää hännän palloa kohti
-	(st.tail as Node3D).basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -a)
+	# Maila: selän suuntaisesti taakse, heiluu lanteiden mukana puolelta toiselle (vähän jälkijättöisesti). Lyönnissä
+	# lanteiden heilautus nostaa lavan palloa kohti ja kääntää sen pallon puolelle.
+	var lag := sin(float(st.t) * 2.6 - 0.6) * 0.2 * (1.0 - moving) + sin(phase - 0.5) * 0.12 * moving
+	var yaw := lerpf(lag, aim * 0.8, thrust)
+	(st.tail as Node3D).basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -TAIL_SWING * thrust)
 
 
 func _ch(b: CharacterBody3D, p: Vector3) -> Vector3:
@@ -481,8 +492,9 @@ func blade_pos(b: CharacterBody3D) -> Vector3:
 	return (st.tail as Node3D).global_transform * Vector3(0, 0, BLADE_C)
 
 
-## Hännän tähtäyspiste (hahmon kehyksessä): häntäluun takana lavan matkan päässä vähän alempana. Pallo tähdätään tähän.
-const AIM_LOCAL := Vector3(0.0, 0.4, 0.3)
+## Mailan tähtäyspiste (hahmon kehyksessä): varren tyven takana, korkeudella jossa nouseva lapa kulkee.
+## Pallo tähdätään tähän.
+const AIM_LOCAL := Vector3(0.0, 0.62, 0.3)
 
 
 func _rest_blade(b: CharacterBody3D) -> Vector3:
@@ -522,7 +534,7 @@ func coccyx_pos(b: CharacterBody3D) -> Vector3:
 	return (st.tail as Node3D).global_position
 
 
-## E: syöttö (oma vuoro) tai häntäläimäys.
+## E: syöttö (oma vuoro) tai lanteiden heilautus.
 func act() -> void:
 	if not active or _cool > 0.0:
 		return
@@ -543,7 +555,7 @@ func act() -> void:
 	_start_swing(b)
 
 
-## Syöttö: pallo pudotetaan hännän taakse ja läimäistään.
+## Syöttö: pallo pudotetaan mailan taakse ja lyödään lanteita heilauttamalla.
 func _serve(pl: Dictionary) -> void:
 	var b: CharacterBody3D = pl.body
 	_start_swing(b)
@@ -559,6 +571,8 @@ func _start_swing(b: CharacterBody3D) -> void:
 	if not st.is_empty():
 		var d := b.to_local(_pos) - b.to_local(coccyx_pos(b)) if _ball.visible else Vector3(0, 0, 1)
 		st.aim_yaw = clampf(atan2(d.x, maxf(d.z, 0.05)), -1.1, 1.1)
+		# Lanteet heilahtavat pallon puolelle (suoraan takana vuorotellen).
+		st.swing_side = signf(d.x) if absf(d.x) > 0.04 else -float(st.get("swing_side", -1.0))
 	super._start_swing(b)
 	_hit_done.erase(b)
 	Sfx.play_on(b, "whoosh", -14.0, 1.6)
@@ -913,11 +927,11 @@ func prompt() -> String:
 	match _state:
 		"idle":
 			if _server == game.player_index or not spots.has(_server):
-				s += "%s syötä hännällä" % e
+				s += "%s syötä lanteilla" % e
 			else:
 				s += "syöttää %s" % Porukka.CREW[_server].name
 		"fly":
-			s += ("%s läimäise (sinun vuoro)" if _target_i == game.player_index else "%s läimäise") % e
+			s += ("%s heilauta lanteita (sinun vuoro)" if _target_i == game.player_index else "%s heilauta lanteita") % e
 		_:
 			s += "piste"
 	return s + " · %s lopeta" % Settings.cap("mount")
