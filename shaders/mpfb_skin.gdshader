@@ -15,7 +15,7 @@ uniform float beard_amt = 0.0;
 uniform float hair_amt = 0.0;  // 0 = ei karvoja, 1 = maltillinen (naisilla maski antaa vain häpykarvat)
 const float CELLS = 650.0;  // karvasoluja UV-yksikköä kohden (karva ~2 solua)
 
-// Hyllyntä (character.gd _update_jiggle, V-307): siirto verkon avaruudessa, paino CUSTOM1 kuten character.gdshaderissa
+// Hyllyntä (character.gd _update_jiggle, V-307): siirto verkon avaruudessa, paino CUSTOM1
 // (r rinta, g vatsa, b pakara). MPFB:llä vain rinnat (character.gd _mpfb_jiggle_mesh); jalkaterillä ja häpyosalla ei ole
 // CUSTOM1:tä, joten paino on 0.
 uniform vec3 jiggle_rinta = vec3(0.0);

@@ -52,10 +52,6 @@ static var _src_order: Array = []
 static var _src_origin := {}  # luu -> rest-origo mallin avaruudessa
 
 
-static func enabled(look: Dictionary) -> bool:
-	return bool(look.get("mpfb", true))
-
-
 ## Ruumiintyyppi: sukupuoli + vartalo (belly, bulk) ja ikä.
 static func kind_for(look: Dictionary) -> String:
 	if look.has("mpfb_kind"):
@@ -887,9 +883,8 @@ static func mesh_key(mi: MeshInstance3D) -> String:
 ## Pään ja kaulan asusteiden (lippis, hatut) mitat on sovitettu Quaterniuksen hahmomallin (male/female) luiden
 ## lepopaikkoihin; MPFB:n pääluu on eri korkeudella. Kohde on absoluuttinen (Quaterniuksen paikka), joten siirtymä on
 ## Q-luun paikka - M-luun paikka (luuston siirto mukana).
-## Luiden lepopaikat leivottuina (Superhero_Male/Female_FullBody.gltf, CORE_BONES): mallia ei tarvitse ladata pelissä
-## (n. 230 ms ja 2048 px tekstuurit), ja selainversiosta Quaterniuksen mallit jätetään pois (export_presets.cfg).
-## Uudelleenleivonta: lataa gltf ja tulosta usk.get_bone_global_rest(usk.find_bone(b)).origin luille CORE_BONES.
+## Luiden lepopaikat Quaterniuksen Superhero_Male/Female_FullBody.gltf-malleista (CORE_BONES), joihin asusteet on
+## sovitettu. Mallit on poistettu pelistä; arvot leivottiin niiden luustosta (get_bone_global_rest(...).origin).
 const MODEL_ORIGINS := {
 	"male": {"Head": Vector3(0.0, 1.5998, -0.01740005), "neck_01": Vector3(0.0, 1.5204998, -0.041400082),
 		"spine_03": Vector3(0.0, 1.3108999, 0.0068999296), "spine_02": Vector3(0.0, 1.1777999, 0.0038999384),

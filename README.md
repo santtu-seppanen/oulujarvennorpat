@@ -299,6 +299,17 @@ Tanssi ja karaoke vapauttavat canvas-kerroksensa lopussa (aiemmin tanssin tausta
 
 **Tanssilattia (E tanssilattialla, `scripts/tanssi_game.gd`):** eurodance-rytmipeli diskopallon alla, yksin tai Sinikan kanssa (Sinikan kanssa tulos paranee 5 prosenttiyksikköä). Neljä askelkaistaa (← ↓ ↑ → eli A S W D tai nuolet): nuolet laskeutuvat osumalinjalle ja painetaan tahtiin. Biisi (138 bpm, Am–F–C–G) syntetisoidaan lennossa: jalkabasari, klappi tahdeilla 2 ja 4, ylätahdin hattu, pumppaava basso ja kertosäkeessä 16-osa-arpeggio. Osumat kasvattavat putkea ja kerrointa (×1,0 → ×1,6), huti ja väärä askel katkaisevat putken, ja humala nykii ajoitusta. 88 askelta, kesto n. 40 s; Esc / F lopettaa kesken. Pelaajan hahmo tanssii (Dance-animaatio) osumien aikana. Tulos vähintään 35 % kuittaa lauantain tarinatehtävän "tanssi". Testi: `tools/testit/tanssitesti.gd` (täydellinen tanssi, hudit, putken katkeaminen).
 
+**Striptease lavalla (`scripts/striptease.gd`, baari.gd tilat `esitys` ja `show`):** lavan oikeassa etukulmassa E aloittaa oman
+esityksen, ja Sinikan valikosta "Pyydä esiintymään lavalle" Sinikka esiintyy (pelaaja katsoo yleisön joukosta, kamera
+tanssilattian takana). Koreografia (Normipäivä-Vaalan käärmetanssin ja tankotanssin pohjalta): lanteiden keinunta, hiusten
+heilautus, kierähdys, yläosa auki selän takaa, yläosan pyöritys pään yllä ja heitto yleisöön, hartioiden shimmy ja
+loppuposeeraus. Alaosa pysyy aina päällä, ja yläosa palaa esityksen jälkeen (`character.gd set_top_visible`). Liikkeet ovat
+Idlen päällä luiden ohituksina ja käsien IK:na; pelaajan hahmo ohjataan `on_foot.gd`:n `crawl`-koukulla. Omassa esityksessä
+ennen jokaista liikettä on rytmipalkki: E tai välilyönti, kun merkki on vihreällä (alue kapenee liike liikkeeltä, humala
+heiluttaa merkkiä). Osuma tuo seteleitä (pelimerkeiksi pajatsoon ja hedelmäpeliin), ohi menee horjahdukseksi, ja kolme
+horjahdusta lopettaa esityksen; seurue ja Sinikka huutelevat kuplina. J ohje, Esc / F lopettaa. Testi:
+`tools/testit/stripteasetesti.gd` (kuvat: ilman `--headless`, perään `-- <kansio>`).
+
 **Ruoka ja kahvi:** Jukan pannukahvi tarjoillaan sisällä alamökin keittiön sivutasolta (E juo kupin, ei tarvitse istua).
 Markon pyttipannu tarjoillaan ulos etuterassin tarjoilupöydälle (`scripts/tarjoilupoyta.gd`), josta sitä syödään (Q); tietokoneen Marko
 tekee klo 12 aamupalaksi pyttipannun ja klo 20 pihvit grillikatoksen kaasugrillillä, ja pelaaja-Marko paistaa ja grillaa ne itse
@@ -440,7 +451,7 @@ Data tehdään uudelleen komennolla `tools/kartta/bake.py` (ks. [tools/kartta/LU
 - Korkeusmalli, maastotietokanta ja laserkeilausaineisto © Maanmittauslaitos (CC BY 4.0)
 - MVMI-kartta-aineisto 2023 © Luonnonvarakeskus (CC BY 4.0)
 - © OpenStreetMap-tekijät (ODbL)
-- Hahmot ja animaatiot: Quaternius (CC0) ja MakeHuman/MPFB 2 (CC0, ks. `assets/characters/mpfb/LICENSE.txt`); äänet: OpenGameArt ja Kenney (CC0), ks. `assets/sounds/LICENSE.md`
+- Hahmot MakeHuman/MPFB 2 ja animaatiot Quaternius Universal Animation Library (CC0, ks. `assets/characters/mpfb/LICENSE.txt`); äänet: OpenGameArt ja Kenney (CC0), ks. `assets/sounds/LICENSE.md`
 
 
 ## Kartta ja suorituskyky

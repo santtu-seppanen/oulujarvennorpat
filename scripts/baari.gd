@@ -9,6 +9,8 @@ extends Node
 ## Jokaisella pelillä on ohje (ohje.gd): se aukeaa ensimmäisellä kerralla itsestään, ja J avaa sen.
 ## - Sinikka: juttelu, drinkin tarjoaminen ja yhteistanssi; pöytäseurue ja korttipelaajat: jutustelu
 ## - tanssi: tanssilattialla eurodance-rytmipeli diskopallon alla (tanssi_game.gd), yksin tai Sinikan kanssa
+## - esitys: striptease lavalla itse (striptease.gd): rytmipalkki ennen jokaista liikettä, yleisö heittää seteleitä
+## - show: Sinikan striptease lavalla (Sinikan valikosta), pelaaja katsoo yleisön joukosta
 ## Käyttöliittymä on valikon tyylinen (ui.gd); F tai E (valikoissa) lopettaa.
 
 const Ui := preload("res://scripts/ui.gd")
@@ -18,6 +20,8 @@ const HedelmapeliGame := preload("res://scripts/hedelmapeli_game.gd")
 const PokeriGame := preload("res://scripts/pokeri_game.gd")
 const KaraokeGame := preload("res://scripts/karaoke_game.gd")
 const TanssiGame := preload("res://scripts/tanssi_game.gd")
+const Striptease := preload("res://scripts/striptease.gd")
+const Looks := preload("res://scripts/looks.gd")
 
 ## Pelin oma kappale (Suno, ks. docs/traileri/biisi.md): tiedosto lisätään jukeboksiin, valikkoon ja traileriin, kun se on olemassa.
 const SONG_PATH := "res://assets/music/oulujarven_norpat.mp3"
@@ -40,7 +44,9 @@ const SLOT_SYMBOLS := ["Kirs", "Sitr", "Kello", "Tähti", "777"]
 const FRUITS := ["Kirsikka", "Sitruuna", "Luumu", "Kello", "Seiska"]
 
 var game: Node3D
-var mode := ""  # tiski | karaoke | jukeboksi | pajatso | hedelma | pokeri | tanssi
+var mode := ""  # tiski | karaoke | jukeboksi | pajatso | hedelma | pokeri | tanssi | esitys | show
+var _strip: Node  # striptease.gd käynnissä (esitys tai show)
+const STAGE := Vector2(0.95, 10.7)  # tanssijan paikka lavalla (a, b): mikrofonitelineen vasemmalla puolella
 var _ui: CanvasLayer
 var _box: VBoxContainer
 var _status: Label
@@ -140,6 +146,14 @@ func start() -> bool:
 				target = Vector2(1.9, 14.3)
 		"sinikka":
 			target = Vector2(-1.0, 11.1)
+		"esitys":
+			_stage_back = game.player.global_position
+			game.player.global_position = h.world_at(STAGE.x, STAGE.y) + Vector3(0, 0.32, 0)
+			target = Vector2(STAGE.x, 14.5)
+		"show":
+			_stage_back = game.player.global_position
+			game.player.global_position = h.world_at(-0.9, 14.9)  # yleisössä sivussa, ei kameran edessä
+			target = STAGE
 		"seurue":
 			target = Vector2(-8.8, 14.4)
 	var tw: Vector3 = h.world_at(target.x, target.y)
@@ -155,6 +169,8 @@ func start() -> bool:
 		_launch_karaoke()
 	elif mode == "tanssi":
 		_launch_dance()
+	elif mode == "esitys" or mode == "show":
+		_launch_strip()
 	return true
 
 
@@ -198,6 +214,67 @@ func _launch_dance() -> void:
 		h.set_screen("TANSSI\nA S W D")
 		g.finished.connect(_dance_end)
 		_attach(g))
+
+
+## Striptease lavalla (striptease.gd): esitys = pelaaja itse rytmipalkilla, show = Sinikka. Musiikki jukeboksista ja
+## diskovalot; kamera yleisön joukossa tanssilattian takana.
+func _launch_strip() -> void:
+	_begin("esitys", func() -> void:
+		var h: Node3D = game.world.happy
+		var s := Striptease.new()
+		s.happy = h
+		s.interactive = mode == "esitys"
+		if mode == "esitys":
+			s.body = game.player
+			s.dancer = game.player.body()
+			s.drunk = game.player.drunk()
+			s.top_color = Color(0.2, 0.5, 0.85)
+		else:
+			h.place_sinikka(false)
+			var sk: Node3D = h.sinikka
+			sk.position = Vector3(STAGE.x, h.FLOOR_H + 0.3, -STAGE.y)
+			sk.rotation.y = 0.0
+			s.dancer = sk
+			s.top_color = Looks.SINIKKA.get("shirt", Color(0.9, 0.1, 0.15))
+		s.cam_pos = h.world_at(STAGE.x + 0.15, 15.3) + Vector3(0, 1.45, 0)
+		s.land_pos = h.world_at(STAGE.x + 0.4, 13.4) + Vector3(0, 0.03, 0)
+		h.play_music(load(SONG_PATH) as AudioStream)
+		h.disco_on = 1.0e6
+		h.set_screen("LAVALLA
+%s" % ("SINÄ" if mode == "esitys" else "SINIKKA"))
+		s.finished.connect(_strip_end)
+		_strip = s
+		game.add_child(s))
+
+
+func _strip_end(tips: float, result: String) -> void:
+	in_game = false
+	_strip = null
+	var h: Node3D = game.world.happy
+	h.play_music(null)
+	h.disco_on = 4.0
+	h.set_screen("KARAOKE\nE: laula")
+	var was := mode
+	if was == "esitys":
+		_tokens += roundi(tips)
+		var t := ""
+		match result:
+			"valmis":
+				t = "Esitys loppuun! Yleisö heitti seteleitä %d €. Puet yläosan takaisin." % roundi(tips)
+				Sfx.play("win", -6.0)
+			"horjui":
+				t = "Horjahdit liikaa, ja yleisö buuasi. Seteleitä kertyi silti %d €." % roundi(tips)
+			_:
+				t = "Lopetit kesken. Seteleitä %d €." % roundi(tips)
+		game.toast(t, 5.0)
+	elif was == "show":
+		h.place_sinikka(false)
+		_flirt_add(1.0)
+		if result == "valmis":
+			h.say(h.sinikka, "Kiitos, kiitos! Toivottavasti tykkäsit.")
+			game.toast("Sinikan esitys päättyi. Baari raikuu aplodeista.", 4.0)
+	if game.activity == "baari":
+		game.end_activity()
 
 
 ## Minipelin canvas-kerros pois näkyvistä: peli ei vapauta itseään, kun se päättyy signaaliin.
@@ -287,6 +364,15 @@ func _launch_game() -> void:
 
 ## J avaa pelin ohjeen kesken pajatson, hedelmäpelin tai videopokerin (peli odottaa, kunnes ohje suljetaan).
 func _input(event: InputEvent) -> void:
+	if in_game and mode == "esitys" and is_instance_valid(_strip) and not game.ohje.is_open() and event is InputEventKey \
+			and event.pressed and not event.echo and event.keycode == KEY_J:
+		var st := _strip
+		st.process_mode = Node.PROCESS_MODE_DISABLED
+		game.ohje.open("esitys", func() -> void:
+			if is_instance_valid(st):
+				st.process_mode = Node.PROCESS_MODE_INHERIT)
+		get_viewport().set_input_as_handled()
+		return
 	if not in_game or mode not in ["pajatso", "hedelma", "pokeri", "karaoke", "tanssi"] or not is_instance_valid(_gnode) or game.ohje.is_open():
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_J:
@@ -324,6 +410,11 @@ func stop(_why := "") -> void:
 	if mode == "karaoke":
 		game.player.global_position = _stage_back
 		game.world.happy.set_screen("KARAOKE\nE: laula")
+	if mode == "esitys" or mode == "show":
+		if is_instance_valid(_strip):
+			_strip.finish("lopetti")
+		game.player.global_position = _stage_back
+		game.world.happy.place_sinikka(false)
 	if mode == "tanssi":
 		_dance_t = 0.0
 		game.player.pose = ""
@@ -340,6 +431,10 @@ func prompt() -> String:
 			return "J: ohje · F / Esc: lopeta"
 		"tanssi":
 			return "A S W D tai nuolet: askeleet tahtiin · J: ohje · Esc / F: lopeta"
+		"esitys":
+			return "E / välilyönti: liike tahtiin · J: ohje · Esc / F: lopeta"
+		"show":
+			return "Esc / F: lopeta"
 	return "↑/↓ tai 1–%d: valitse · E: vahvista · F: poistu" % maxi(_choices.size(), 1)
 
 
@@ -367,7 +462,8 @@ func _build() -> void:
 	_meter = null
 	_box = Ui.panel(_ui, "bottom", 560)
 	var title: String = {"tiski": "HAPPY BEACH · BAARI", "karaoke": "KARAOKE", "jukeboksi": "JUKEBOKSI", "pajatso": "PAJATSO",
-		"pokeri": "VIDEOPOKERI", "hedelma": "HEDELMÄPELI", "tanssi": "TANSSILATTIA", "sinikka": "SINIKKA", "seurue": "PÖYTÄSEURUE"}[mode]
+		"pokeri": "VIDEOPOKERI", "hedelma": "HEDELMÄPELI", "tanssi": "TANSSILATTIA", "sinikka": "SINIKKA", "seurue": "PÖYTÄSEURUE",
+		"esitys": "LAVALLA", "show": "SINIKAN SHOW"}[mode]
 	Ui.label(_box, title, 22, Ui.YELLOW)
 	_status = Ui.label(_box, "", 16)
 	match mode:
@@ -429,6 +525,11 @@ func _build() -> void:
 				var t := "Voi kiitos, juot sinäkin! Kippis!"
 				_status.text = "Sinikka: \"%s\" (%.1f ‰)" % [t, game.player.promille]
 				game.world.happy.say(game.world.happy.sinikka, t))
+			_choice("Pyydä esiintymään lavalle", func() -> void:
+				_flirt_add(1.0)
+				game.end_activity()
+				_force = "show"
+				game.start_activity("baari"))
 			_choice("Pyydä tanssimaan", func() -> void:
 				_flirt_add(1.6)
 				game.end_activity()

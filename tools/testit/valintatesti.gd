@@ -101,7 +101,7 @@ func _process(_d: float) -> bool:
 			main.end_activity()
 			_at("sinikka")
 			main.start_activity("baari")
-			check(main.baari._choices.size() == 4, "Sinikka: kolme valintaa ja Valmis")
+			check(main.baari._choices.size() == 5, "Sinikka: neljä valintaa ja Valmis")
 			main.end_activity()
 			# Ohje ei aukea itsestään lautapeleissä.
 			main.ohje.open_first("trivia")

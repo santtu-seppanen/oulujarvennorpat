@@ -20,7 +20,7 @@ static var hat := ""
 static func player(which := "") -> Dictionary:
 	var o := which if which != "" else outfit
 	var look: Dictionary = PLAYER.duplicate(true)
-	look.merge({"mpfb": false, "player": true, "outfit": o, "hair_color": PLAYER_HAIR, "skin": Color(1.0, 0.92, 0.84), "tattoo": true,
+	look.merge({"player": true, "outfit": o, "hair_color": PLAYER_HAIR, "skin": Color(1.0, 0.92, 0.84), "tattoo": true,
 		"cap": "karhu", "shades": "pilotti", "bare_skin": Color(0.95, 0.75, 0.6)}, true)
 	match o:
 		"farkut":

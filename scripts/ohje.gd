@@ -60,6 +60,15 @@ Paina nuolta, kun se osuu osumalinjalle.
 Sinikan kanssa tulos paranee, mutta liika flirttailu saa vaimon soittamaan!
 
 [b]F[/b] / [b]Esc[/b] lopettaa[/center]"""],
+	"esitys": ["LAVALLA", """[center][color=#ffd23a][b]Tavoite[/b][/color]
+Esitä striptease lavalla: seitsemän liikettä, ja yläosa lentää yleisöön. Alaosa pysyy päällä.
+
+[color=#ffd23a][b]Ohjaus[/b][/color]
+Ennen jokaista liikettä rytmipalkki: paina [b]E[/b] tai [b]välilyönti[/b], kun merkki on vihreällä.
+Tarkka painallus tuo enemmän seteleitä. Ohi menee horjahdukseksi; kolme horjahdusta lopettaa esityksen.
+Humala heiluttaa merkkiä. Sinikan esityksen voi pyytää Sinikalta baaritiskillä.
+
+[b]F[/b] / [b]Esc[/b] lopettaa[/center]"""],
 	"trivia": ["YSÄRITRIVIA", """[center][color=#ffd23a][b]Tavoite[/b][/color]
 Ensimmäinen, jolla on neljä kiilaa (kuudesta aihepiiristä), voittaa.
 

@@ -256,7 +256,6 @@ func _build_outside() -> void:
 	add_child(_root)
 	_batch = B.Batch.new()
 	_main_building()
-	_build_pocket()
 	_kiosk()
 	for k in 3:
 		_cabin(-24.0, -2.0 + k * 9.0)
@@ -365,6 +364,7 @@ const SPOTS := {
 	"hedelma": [-9.9, 11.7, 0.8, "E: pelaa hedelmäpeliä"],
 	"pajatso": [-9.9, 10.0, 0.8, "E: pelaa pajatsoa"],
 	"tanssi": [0.8, 14.5, 1.3, "E: tanssimaan"],
+	"esitys": [2.75, 12.55, 0.55, "E: esiinny lavalla (striptease)"],
 	"sinikka": [-1.0, 11.9, 1.0, "E: Sinikka baaritiskillä"],
 	"seurue": [-7.5, 13.2, 1.4, "E: juttele pöytäseurueen kanssa"],
 	"ovi_terassi": [-4.0, 15.0, 1.0, "E: ulos terassille"],
@@ -864,14 +864,14 @@ func _interior() -> void:
 		_box(Vector3(sa, f + 0.75, 9.7), Vector3(0.45, 0.9, 0.4), Color(0.08, 0.08, 0.09))
 	_box(Vector3(1.5, f + 0.7, 11.6), Vector3(0.03, 0.8, 0.03), Color(0.3, 0.3, 0.32), false)
 	_box(Vector3(1.5, f + 1.12, 11.6), Vector3(0.05, 0.12, 0.05), Color(0.15, 0.15, 0.16), false)
-	_box(Vector3(1.5, 2.0, 9.14), Vector3(2.2, 1.25, 0.06), Color(0.04, 0.04, 0.06), false)
+	_box(Vector3(1.5, 2.0, 9.23), Vector3(2.2, 1.25, 0.06), Color(0.04, 0.04, 0.06), false)  # seinän (b 9,0…9,2) edessä
 	_screen = Label3D.new()
 	_screen.text = "KARAOKE\nE: laula"
 	_screen.font_size = 40
 	_screen.pixel_size = 0.0055
 	_screen.modulate = Color(0.6, 0.95, 1.0)
 	_screen.outline_size = 8
-	_screen.position = P(1.5, 2.0, 9.2)
+	_screen.position = P(1.5, 2.0, 9.27)
 	_screen.rotation.y = PI  # ruutu katsoo huoneeseen päin (+b = -z)
 	_root.add_child(_screen)
 	# Tanssilattia lavan edessä: ruudukko ja diskopallo katossa.
