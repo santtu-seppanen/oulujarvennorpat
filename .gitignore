@@ -3,3 +3,6 @@
 export/
 *Zone.Identifier*
 build/
+
+# Karttadatan pakatut kopiot selainversioon (tools/pakkaa_kartta.gd, pages.yml)
+assets/map/*.zst

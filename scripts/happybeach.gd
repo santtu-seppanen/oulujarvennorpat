@@ -45,8 +45,18 @@ static var pad_y := 8.6
 
 var lamps: Array[StandardMaterial3D] = []
 var _lamp_light: OmniLight3D
+var _lamp_k := 0.0
 var _root: Node3D
 var _batch: B.Batch
+
+## Laiska rakennus: alue rakennetaan vasta, kun sinne ollaan menossa (autoon noustessa tai kun joku on BUILD_START metrin
+## päässä), vaiheittain ruutu kerrallaan (_steps), jottei peli jähmety. BUILD_NOW metrin päässä ja sisälle mennessä
+## loput rakennetaan heti (ensure_built).
+const BUILD_START := 500.0
+const BUILD_NOW := 160.0
+var built := false
+var _steps: Array[Callable] = []
+var _check_t := 0.0
 
 
 # --- Maasto ---------------------------------------------------------------------------------------------------
@@ -174,6 +184,72 @@ static func in_camp(p: Vector3) -> bool:
 # --- Rakentaminen ---------------------------------------------------------------------------------------------
 
 func _ready() -> void:
+	if "--happy-heti" in OS.get_cmdline_user_args():
+		ensure_built()
+
+
+## Rakennus vaiheittain (_process tekee yhden vaiheen ruudussa). Autoon noustessa (main.gd) ja lähestyttäessä.
+func start_build() -> void:
+	if built or not _steps.is_empty():
+		return
+	_steps = [_build_outside, _build_pocket]
+	_steps.append(func() -> void: _bartender = _npc({"shirt": Color(0.95, 0.95, 0.93), "pants": Color(0.08, 0.08, 0.1),
+		"shoes": Color(0.08, 0.08, 0.08), "hair": "Hair_SimpleParted", "hair_color": Color(0.25, 0.18, 0.12), "beard": true,
+		"height": 1.8, "belly": 0.4}, P(-3.0, FLOOR_H, 9.8), 0.0, "Idle", pocket))
+	# Sinikka baaritiskillä ja pöytäseurue (Siitarin romaniseurueen mallit: naisilla samettihameet, miehillä tummat
+	# puvut) ikkunapöydässä.
+	_steps.append(func() -> void: sinikka = _npc(Looks.sinikka_seura(), P(-1.0, FLOOR_H, 11.1), 0.0, "Idle", pocket))
+	var skirt := Color(0.04, 0.04, 0.05)
+	var seurue_looks := [
+		{"model": "female", "shirt": Color(0.95, 0.92, 0.95), "pants": skirt, "shoes": Color(0.05, 0.05, 0.05), "hair": "Hair_Buns",
+			"hair_color": Color(0.08, 0.06, 0.05), "height": 1.62, "skin": Color(0.92, 0.76, 0.62), "shine": 0.7},
+		{"shirt": Color(0.1, 0.1, 0.12), "pants": Color(0.1, 0.1, 0.12), "shoes": Color(0.05, 0.05, 0.05), "hair": "Hair_SimpleParted",
+			"hair_color": Color(0.06, 0.05, 0.05), "height": 1.78, "skin": Color(0.9, 0.74, 0.6), "belly": 0.3},
+		{"model": "female", "shirt": Color(0.75, 0.15, 0.35), "pants": skirt, "shoes": Color(0.05, 0.05, 0.05), "hair": "Hair_Long",
+			"hair_color": Color(0.1, 0.07, 0.05), "height": 1.66, "skin": Color(0.92, 0.76, 0.62), "shine": 0.7},
+	]
+	var seurue_at := [Vector2(-8.05, 14.6), Vector2(-9.55, 14.6), Vector2(-8.8, 13.85)]
+	var seurue_yaw := [PI * 0.5, -PI * 0.5, 0.0]
+	for k in 3:
+		_steps.append(func() -> void: _seurue.append(_npc(seurue_looks[k], P(seurue_at[k].x, FLOOR_H, seurue_at[k].y),
+			seurue_yaw[k], "Sitting_Idle", pocket)))
+
+
+## Loput rakennuksesta heti (sisälle mennessä, testit, lähellä).
+func ensure_built() -> void:
+	start_build()
+	while not _steps.is_empty():
+		_step()
+
+
+func _step() -> void:
+	var f: Callable = _steps.pop_front()
+	f.call()
+	if _steps.is_empty():
+		built = true
+
+
+## Rakennusvaiheen tarve: lähin hahmo, auto tai moottorivene leirintäalueesta.
+func _check_build(delta: float) -> void:
+	_check_t -= delta
+	if _check_t > 0.0 or game == null:
+		return
+	_check_t = 0.5
+	var d := INF
+	var nodes: Array = game.crew.duplicate()
+	for n: String in ["car", "muskelivene", "boat"]:
+		if game.get(n) != null:
+			nodes.append(game.get(n))
+	for n: Node3D in nodes:
+		d = minf(d, Vector2(n.global_position.x - Reitti.K.x, n.global_position.z - Reitti.K.y).length())
+	if d < BUILD_NOW:
+		ensure_built()
+	elif d < BUILD_START:
+		start_build()
+
+
+## Ulkoalue: ravintolarakennus terasseineen, kioski, mökit, asuntovaunut, ranta, laituri ja satama.
+func _build_outside() -> void:
 	_root = Node3D.new()
 	_root.position = Vector3(Reitti.K.x, pad_y, Reitti.K.y)
 	_root.rotation.y = Reitti.yaw()
@@ -203,7 +279,7 @@ func _ready() -> void:
 	_lamp_light.shadow_enabled = false
 	_lamp_light.visible = false
 	_root.add_child(_lamp_light)
-	set_lamp(0.0)
+	set_lamp(_lamp_k)
 
 
 ## Paikallinen paikka kehyksessä: a, y (alueen tasosta), b.
@@ -257,6 +333,9 @@ func _lamp_bulb(pos: Vector3) -> void:
 
 ## Illalla valot päälle (main.gd, kuten mokki.set_lamp): k 0..1.
 func set_lamp(k: float) -> void:
+	_lamp_k = k
+	if _lamp_light == null:
+		return  # ei vielä rakennettu: valot asetetaan rakennettaessa
 	for m in lamps:
 		m.emission_energy_multiplier = 3.0 * k
 	_lamp_light.visible = k > 0.02
@@ -332,10 +411,12 @@ static func in_building(p: Vector3) -> bool:
 
 ## Paikka taskussa (a, b) maailmaan (lattian pinnalle).
 func world_at(a: float, b: float) -> Vector3:
+	ensure_built()
 	return pocket.global_position + Vector3(a, FLOOR_H, -b)
 
 
 func local_ab(p: Vector3) -> Vector2:
+	ensure_built()
 	var d := p - pocket.global_position
 	return Vector2(d.x, -d.z)
 
@@ -427,11 +508,13 @@ func say(who: Node3D, text: String, t := 3.4) -> void:
 
 
 func set_screen(text: String) -> void:
+	ensure_built()
 	_screen.text = text
 
 
 ## Jukeboksin musiikki alkaa (stream) tai loppuu (null); disko pyörii musiikin ajan.
 func play_music(stream: AudioStream) -> void:
+	ensure_built()
 	_jukebox.stop()
 	if stream == null:
 		disco_on = 0.0
@@ -450,6 +533,12 @@ func music_playing() -> bool:
 
 
 func _process(delta: float) -> void:
+	if not built:
+		if not _steps.is_empty():
+			_step()
+		else:
+			_check_build(delta)
+		return
 	_t += delta
 	if disco_on > 0.0:
 		disco_on -= delta
@@ -483,6 +572,7 @@ func _process(delta: float) -> void:
 
 ## Sinikka tanssilattialle tai takaisin baaritiskille.
 func place_sinikka(dancing: bool) -> void:
+	ensure_built()
 	var q := Vector2(1.9, 14.3) if dancing else Vector2(-1.0, 11.1)
 	sinikka.position = Vector3(q.x, FLOOR_H, -q.y)
 
@@ -749,9 +839,6 @@ func _interior() -> void:
 	# Baaritiski tien puoleisella seinällä: tiski, baarimikko, pullohylly seinällä ja jääkaappi, jakkarat edessä.
 	_box(Vector3(-3.75, f + 0.55, 10.55), Vector3(4.6, 1.1, 0.7), dark)
 	_box(Vector3(-3.75, f + 1.12, 10.55), Vector3(4.8, 0.07, 0.9), WOOD, false)
-	_bartender = _npc({"shirt": Color(0.95, 0.95, 0.93), "pants": Color(0.08, 0.08, 0.1), "shoes": Color(0.08, 0.08, 0.08),
-		"hair": "Hair_SimpleParted", "hair_color": Color(0.25, 0.18, 0.12), "beard": true, "height": 1.8, "belly": 0.4},
-		P(-3.0, f, 9.8), 0.0, "Idle")
 	_box(Vector3(-3.75, f + 1.6, 9.3), Vector3(4.6, 0.05, 0.3), WOOD, false)
 	_box(Vector3(-3.75, f + 2.1, 9.3), Vector3(4.6, 0.05, 0.3), WOOD, false)
 	var rng := RandomNumberGenerator.new()
@@ -839,22 +926,7 @@ func _interior() -> void:
 	_box(Vector3(-10.5, f + 0.85, 11.7), Vector3(0.6, 1.7, 0.7), Color(0.55, 0.1, 0.35))  # hedelmäpeli
 	_box(Vector3(-10.18, f + 1.3, 11.7), Vector3(0.04, 0.4, 0.55), Color(0.3, 0.9, 0.4), false)
 	_box(Vector3(-10.18, f + 0.9, 11.7), Vector3(0.04, 0.12, 0.4), Color(0.95, 0.8, 0.2), false)
-	# Väki: Sinikka baaritiskillä, pöytäseurue ikkunapöydässä ja kaksi korttipelaajaa.
-	sinikka = _npc(Looks.sinikka_seura(), P(-1.0, f, 11.1), 0.0, "Idle")
-	# Pöytäseurue (Siitarin romaniseurueen mallit: naisilla samettihameet, miehillä tummat puvut) ikkunapöydässä.
-	var skirt := Color(0.04, 0.04, 0.05)
-	var seurue_looks := [
-		{"model": "female", "shirt": Color(0.95, 0.92, 0.95), "pants": skirt, "shoes": Color(0.05, 0.05, 0.05), "hair": "Hair_Buns",
-			"hair_color": Color(0.08, 0.06, 0.05), "height": 1.62, "skin": Color(0.92, 0.76, 0.62), "shine": 0.7},
-		{"shirt": Color(0.1, 0.1, 0.12), "pants": Color(0.1, 0.1, 0.12), "shoes": Color(0.05, 0.05, 0.05), "hair": "Hair_SimpleParted",
-			"hair_color": Color(0.06, 0.05, 0.05), "height": 1.78, "skin": Color(0.9, 0.74, 0.6), "belly": 0.3},
-		{"model": "female", "shirt": Color(0.75, 0.15, 0.35), "pants": skirt, "shoes": Color(0.05, 0.05, 0.05), "hair": "Hair_Long",
-			"hair_color": Color(0.1, 0.07, 0.05), "height": 1.66, "skin": Color(0.92, 0.76, 0.62), "shine": 0.7},
-	]
-	var seurue_at := [Vector2(-8.05, 14.6), Vector2(-9.55, 14.6), Vector2(-8.8, 13.85)]
-	var seurue_yaw := [PI * 0.5, -PI * 0.5, 0.0]
-	for k in 3:
-		_seurue.append(_npc(seurue_looks[k], P(seurue_at[k].x, f, seurue_at[k].y), seurue_yaw[k], "Sitting_Idle"))
+	# Väki (baarimikko, Sinikka ja pöytäseurue) tulee omina rakennusvaiheinaan (start_build).
 	# Sisävalo ja ääni: jukeboksi soi 3D-äänenä huoneessa.
 	_in_light = OmniLight3D.new()
 	_in_light.position = P(-4.0, 2.5, 12.5)
@@ -874,8 +946,8 @@ func _interior() -> void:
 
 
 ## Hahmo normipäivän malleilla (looks.gd) sisätilaan: paikka, kääntö (y) ja animaatio.
-func _npc(look: Dictionary, pos: Vector3, yaw: float, anim: String) -> Node3D:
-	var c := Looks.make(_root, look)
+func _npc(look: Dictionary, pos: Vector3, yaw: float, anim: String, parent: Node3D) -> Node3D:
+	var c := Looks.make(parent, look)
 	c.position = pos + (Vector3(0, 0.02, 0) if anim.begins_with("Sitting") else Vector3.ZERO)
 	c.rotation.y = yaw
 	c.play(anim, 0.0)

@@ -12,6 +12,7 @@ extends Node3D
 ## puiden osalta pienen törmäysmuotopoolin kautta.
 
 const Foliage := preload("res://scripts/foliage.gd")
+const Terrain := preload("res://scripts/terrain.gd")
 const B := preload("res://scripts/build.gd")
 const Mokki := preload("res://scripts/mokki.gd")
 const Ranta := preload("res://scripts/ranta.gd")
@@ -68,7 +69,7 @@ var _col_last := Vector3(INF, INF, INF)
 
 
 func _ready() -> void:
-	var f := FileAccess.open(BIN, FileAccess.READ)
+	var f := Terrain.open_map(BIN)
 	if f == null or f.get_buffer(4).get_string_from_ascii() != "ONP3":
 		push_error("Puudataa ei löydy tai versio on väärä (%s): aja tools/kartta/bake.py." % BIN)
 		return
@@ -88,20 +89,45 @@ func _ready() -> void:
 	data_a = raw_a.to_float32_array()
 	data_b = raw_b
 	# Metsä on harvennettu jo datassa (bake.py). Mökkipihan rakennusten, terassien ja portaiden sekä kätkön,
-	# hiekkarannan ja tenniskentän kohdalta puut pois (matalaksi maan alle).
-	for i in count:
-		var x := data_a[i * 4]
-		var z := data_a[i * 4 + 2]
-		if (absf(x) < 30.0 and absf(z) < 30.0 and Mokki.clears_tree(x, z)) or Ranta.clears_tree(x, z) \
-				or Rantatennis.clears_tree(x, z) or Majavapallo.clears_tree(x, z) or Tutkimusmatka.clears_tree(x, z) or Reitti.clears_tree(x, z) \
-				or Happybeach.clears_tree(x, z) or Satama.clears_tree(x, z):
-			data_a[i * 4 + 1] = -50.0
-			data_a[i * 4 + 3] = 0.01
+	# hiekkarannan ja tenniskentän kohdalta puut pois (matalaksi maan alle). Vain raivausalueiden (clear_areas)
+	# päälle osuvat 128 m lohkot käydään läpi: puut ovat datassa lohkoittain, joten koko 350 000 puun läpikäynti
+	# (0,5 s) jää pois.
+	var areas := clear_areas()
+	for j in nn:
+		for i in nn:
+			var cr := Rect2(i * near_chunk - half, j * near_chunk - half, near_chunk, near_chunk)
+			if not areas.any(func(a: Rect2) -> bool: return a.intersects(cr, true)):
+				continue
+			for sp in SPECIES:
+				var r := _range(near_tab, j * nn + i, sp)
+				for t in range(r.x, r.x + r.y):
+					var x := data_a[t * 4]
+					var z := data_a[t * 4 + 2]
+					if _clears(x, z):
+						data_a[t * 4 + 1] = -50.0
+						data_a[t * 4 + 3] = 0.01
 	raw_a = data_a.to_byte_array()
 	_tex_a = ImageTexture.create_from_image(Image.create_from_data(w, h, false, Image.FORMAT_RGBAF, raw_a))
 	_tex_b = ImageTexture.create_from_image(Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, raw_b))
 	_make_meshes()
 	_build_far()
+
+
+## Puun raivaus: rakennusten, kenttien, teiden, rantojen ja kätköjen kohdalla.
+static func _clears(x: float, z: float) -> bool:
+	return (absf(x) < 30.0 and absf(z) < 30.0 and Mokki.clears_tree(x, z)) or Ranta.clears_tree(x, z) \
+		or Rantatennis.clears_tree(x, z) or Majavapallo.clears_tree(x, z) or Tutkimusmatka.clears_tree(x, z) \
+		or Reitti.clears_tree(x, z) or Happybeach.clears_tree(x, z) or Satama.clears_tree(x, z)
+
+
+## Alueet (x, z), joiden ulkopuolella _clears on aina false. Uuden raivaavan kohteen alue lisätään tähän
+## (tarkistus: godot --path . -s tools/testit/puuraivaustesti.gd).
+static func clear_areas() -> Array[Rect2]:
+	return [
+		Rect2(-110.0, -120.0, 340.0, 290.0),  # mökki, kentät, ranta, kätköt, satama ja sen tie
+		Rect2(Reitti.K.x - 75.0, Reitti.K.y - 75.0, 150.0, 150.0),  # Happy Beach
+		Reitti.mask_rect().grow(2.0),  # ajoreitti mökiltä Happy Beachille
+	]
 
 
 ## Pelaajan sijainti: rakentaa korttitason (32 m) ja keskitason (128 m) lohkot ympärille ja päivittää törmäykset.

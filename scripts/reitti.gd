@@ -164,6 +164,12 @@ static func on_route(x: float, z: float) -> bool:
 	return _mask[j * _w + i] == 1
 
 
+## Ajouramaskin rajat (x, z): tämän ulkopuolella on_route on aina false (trees.gd rajaa puiden raivauksen).
+static func mask_rect() -> Rect2:
+	_ensure_mask()
+	return Rect2(_x0, _z0, _w * CELL, _h * CELL)
+
+
 ## Puut pois ajourilta ja tieltä (trees.gd): metsässä rungot törmäävät, joten tie raivataan.
 static func clears_tree(x: float, z: float) -> bool:
 	return on_route(x, z)

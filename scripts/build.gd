@@ -439,7 +439,14 @@ class Batch:
 	var idx := PackedInt32Array()
 
 	func add(m: PrimitiveMesh, xf: Transform3D, color: Color) -> void:
-		var arr: Array = _arrays_for(m)
+		# Laatikot, pallot ja lieriöt yksikkömuodosta skaalattuina: satunnaiset mitat eivät laske joka kerta uutta verkkoa.
+		var sc := _unit_scale(m)
+		var arr: Array
+		if sc == Vector3.ZERO:
+			arr = _arrays_for(m)
+		else:
+			arr = _unit_arrays(m)
+			xf = Transform3D(xf.basis * Basis.from_scale(sc), xf.origin)
 		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 		var ind: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
@@ -471,6 +478,58 @@ class Batch:
 		var am := ArrayMesh.new()
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		return am
+
+	## Yksikkömuodon skaalaus (laatikko: koko, pallo: säde, lieriö: pohjan säde ja korkeus) tai ZERO, jos muotoa ei
+	## voi skaalata yksikkömuodosta (esim. puolipallo tai litistetty pallo, kärkeen suippeneva lieriö).
+	static func _unit_scale(m: PrimitiveMesh) -> Vector3:
+		if m is BoxMesh:
+			var b := m as BoxMesh
+			if b.subdivide_width == 0 and b.subdivide_height == 0 and b.subdivide_depth == 0 and b.size.x > 0.0 \
+					and b.size.y > 0.0 and b.size.z > 0.0:
+				return b.size
+		elif m is SphereMesh:
+			var sp := m as SphereMesh
+			if not sp.is_hemisphere and sp.radius > 0.0 and is_equal_approx(sp.height, sp.radius * 2.0):
+				return Vector3.ONE * sp.radius
+		elif m is CylinderMesh:
+			var c := m as CylinderMesh
+			if c.bottom_radius > 0.0 and c.height > 0.0:
+				return Vector3(c.bottom_radius, c.height, c.bottom_radius)
+		return Vector3.ZERO
+
+	static func _unit_arrays(m: PrimitiveMesh) -> Array:
+		var key: String
+		var make: Callable
+		if m is BoxMesh:
+			key = "B1"
+			make = func() -> PrimitiveMesh: return BoxMesh.new()
+		elif m is SphereMesh:
+			var sp := m as SphereMesh
+			key = "S1/%d/%d" % [sp.radial_segments, sp.rings]
+			make = func() -> PrimitiveMesh:
+				var u := SphereMesh.new()
+				u.radius = 1.0
+				u.height = 2.0
+				u.radial_segments = sp.radial_segments
+				u.rings = sp.rings
+				return u
+		else:
+			var c := m as CylinderMesh
+			var ratio := c.top_radius / c.bottom_radius
+			key = "C1/%.5f/%d/%d/%s/%s" % [ratio, c.radial_segments, c.rings, c.cap_top, c.cap_bottom]
+			make = func() -> PrimitiveMesh:
+				var u := CylinderMesh.new()
+				u.top_radius = ratio
+				u.bottom_radius = 1.0
+				u.height = 1.0
+				u.radial_segments = c.radial_segments
+				u.rings = c.rings
+				u.cap_top = c.cap_top
+				u.cap_bottom = c.cap_bottom
+				return u
+		if not _cache.has(key):
+			_cache[key] = (make.call() as PrimitiveMesh).get_mesh_arrays()
+		return _cache[key]
 
 	static func _arrays_for(m: PrimitiveMesh) -> Array:
 		var key := "%s:%s" % [m.get_class(), _mesh_key(m)]

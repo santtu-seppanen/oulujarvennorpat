@@ -53,11 +53,19 @@ static var far: Grid
 static var _loaded := false
 
 
+## Karttadatan avaus: raakatiedosto, tai jos sitä ei ole (selainversio), zstd-pakattu kopio <nimi>.zst
+## (tools/pakkaa_kartta.gd, pages.yml). Raakatiedosto ensin, ettei uudelleen leivottu data jää vanhan kopion alle.
+static func open_map(path: String) -> FileAccess:
+	if not FileAccess.file_exists(path) and FileAccess.file_exists(path + ".zst"):
+		return FileAccess.open_compressed(path + ".zst", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	return FileAccess.open(path, FileAccess.READ)
+
+
 static func ensure() -> void:
 	if _loaded:
 		return
 	_loaded = true
-	var f := FileAccess.open(BIN, FileAccess.READ)
+	var f := open_map(BIN)
 	if f == null:
 		push_error("Maastodataa ei löydy (%s): aja tools/kartta/bake.py." % BIN)
 		return

@@ -1290,6 +1290,7 @@ func _enter_car() -> void:
 		g.stop()
 	_board_crew()
 	car.board(player)
+	world.happy.start_build()  # Happy Beach rakentuu ajon aikana (happybeach.gd, laiska rakennus)
 	mp.send({"t": "auto", "on": true})
 	_set_drive_target()
 	toast("Auto: W/S kaasu ja jarru · A/D ohjaa · G automaattiajo · H torvi · E pois. Kompassi näyttää kohteen.", 6.0)

@@ -887,20 +887,21 @@ static func mesh_key(mi: MeshInstance3D) -> String:
 ## Pään ja kaulan asusteiden (lippis, hatut) mitat on sovitettu Quaterniuksen hahmomallin (male/female) luiden
 ## lepopaikkoihin; MPFB:n pääluu on eri korkeudella. Kohde on absoluuttinen (Quaterniuksen paikka), joten siirtymä on
 ## Q-luun paikka - M-luun paikka (luuston siirto mukana).
-static var _model_origins := {}  # "male"/"female" -> {luu: origo}
+## Luiden lepopaikat leivottuina (Superhero_Male/Female_FullBody.gltf, CORE_BONES): mallia ei tarvitse ladata pelissä
+## (n. 230 ms ja 2048 px tekstuurit), ja selainversiosta Quaterniuksen mallit jätetään pois (export_presets.cfg).
+## Uudelleenleivonta: lataa gltf ja tulosta usk.get_bone_global_rest(usk.find_bone(b)).origin luille CORE_BONES.
+const MODEL_ORIGINS := {
+	"male": {"Head": Vector3(0.0, 1.5998, -0.01740005), "neck_01": Vector3(0.0, 1.5204998, -0.041400082),
+		"spine_03": Vector3(0.0, 1.3108999, 0.0068999296), "spine_02": Vector3(0.0, 1.1777999, 0.0038999384),
+		"spine_01": Vector3(0.0, 1.072, -0.0069000497), "pelvis": Vector3(0.0, 0.9491, -0.042999983)},
+	"female": {"Head": Vector3(0.0, 1.5496, -0.010899778), "neck_01": Vector3(0.0, 1.4849, -0.040599838),
+		"spine_03": Vector3(0.0, 1.2906, -0.0016999061), "spine_02": Vector3(0.0, 1.1642, -0.0022999384),
+		"spine_01": Vector3(0.0, 1.0546, -0.015099978), "pelvis": Vector3(0.0, 0.9318, -0.045700014)},
+}
 
 
 static func _origins_for(sex: String) -> Dictionary:
-	if Lukko.on(_model_origins, sex):
-		return Lukko.hae(_model_origins, sex)
-	var s: Node = load("res://assets/characters/Superhero_%s_FullBody.gltf" % sex.capitalize()).instantiate()
-	var usk: Skeleton3D = s.find_children("*", "Skeleton3D")[0]
-	var d := {}
-	for b in CORE_BONES:
-		d[b] = usk.get_bone_global_rest(usk.find_bone(b)).origin
-	s.free()
-	Lukko.aseta(_model_origins, sex, d)
-	return d
+	return MODEL_ORIGINS[sex]
 
 
 static func attach_shift(sk: Skeleton3D, bone: String, kind: String) -> Vector3:

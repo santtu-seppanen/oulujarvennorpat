@@ -69,9 +69,10 @@ func _bush(leaves: B.Batch, q: Vector2, rng: RandomNumberGenerator) -> void:
 		var o := Vector3(rng.randf_range(-0.45, 0.45), rng.randf_range(0.06, 0.24), rng.randf_range(-0.45, 0.45))
 		var r := rng.randf_range(0.07, 0.13)
 		var col := Color(0.07, 0.16, 0.04).lerp(Color(0.14, 0.24, 0.06), rng.randf())
-		leaves.add(B.sphere(r, 6), Transform3D(Basis().scaled(Vector3(1.3, 0.7, 1.3)), Vector3(q.x, g, q.y) + o), col)
-		leaves.add(B.cyl(0.006, 0.008, o.y, 4), Transform3D(Basis(), Vector3(q.x, g + o.y * 0.5, q.y) + Vector3(o.x, 0, o.z)),
-			Color(0.25, 0.3, 0.12))
+		# Yksikköpallo ja -varsi skaalattuina: satunnaiset mitat eivät luo joka kerta omaa primitiiviä (B.Batch-välimuisti).
+		leaves.add(B.sphere(1.0, 6), Transform3D(Basis().scaled(Vector3(1.3, 0.7, 1.3) * r), Vector3(q.x, g, q.y) + o), col)
+		leaves.add(B.cyl(0.006, 0.008, 1.0, 4), Transform3D(Basis().scaled(Vector3(1.0, o.y, 1.0)),
+			Vector3(q.x, g + o.y * 0.5, q.y) + Vector3(o.x, 0, o.z)), Color(0.25, 0.3, 0.12))
 		# Mustikat lehtien reunoilla: tummansiniset, huurteiset.
 		for j in 3:
 			var b := o + Vector3(rng.randf_range(-r, r), rng.randf_range(-0.03, r * 0.6), rng.randf_range(-r, r)) * 1.1
