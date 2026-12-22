@@ -43,6 +43,8 @@ var _card_seat: Array = []
 var _seat_s := -1  # lauteiden paikka, jolle ollaan menossa
 var _logs := false  # halot sylissä matkalla kiukaalle
 var _nap_day := -1  # päivä, jolloin päikkärit on jo nukuttu
+var _sing_spot := Vector3.INF  # oma paikka oodin kaiteella (tönäisty pois: palataan)
+var _sing_arrived := false  # päässyt kerran kaiteelle (paikan korjaus ei peru valmiutta)
 var _dress_to := false  # "vaatteet": päälle (true) vai pois
 const LINES_DRESS := ["Housut jalkaan, lähdetään Happy Beachille!", "Pitää varmaan laittaa jotain päälle.", "Vaatteet niskaan, kohta mennään."]
 const LINES_UNDRESS := ["Kotona ollaan, vaatteet pois!", "Ah, mökillä ei tarvita vaatteita.", "Farkut pois, nyt on hyvä."]
@@ -169,10 +171,12 @@ func sing(spot: Vector3) -> void:
 	_state = "walk"
 	_set_path(mokki.route(body.global_position, "etuterassi"))
 	_path.append(spot)
+	_sing_spot = spot
+	_sing_arrived = false
 
 
 func singing_ready() -> bool:
-	return activity == "oodi" and _state == "stay"
+	return activity == "oodi" and (_state == "stay" or _sing_arrived)
 
 
 func sing_end() -> void:
@@ -390,7 +394,10 @@ func _walk(delta: float) -> void:
 			_avoid_dir = 1.0 if rng.randf() < 0.5 else -1.0
 		_avoid = 0.7
 		var bt := blocker.global_position
-		if Vector2(bt.x - t.x, bt.z - t.z).length() < 1.0 and d.length() < 1.8:
+		# Oodin laulupaikat ovat 0,9 m:n välein: viimeiseen pisteeseen kelpaa vain, jos toinen seisoo itse siinä
+		# (muuten omalla paikallaan seisova naapuri pysäytti hahmon jopa 1,8 m päähän omasta paikastaan).
+		var occupied := 0.45 if activity == "oodi" and _path.size() == 1 else 1.0
+		if Vector2(bt.x - t.x, bt.z - t.z).length() < occupied and d.length() < 1.8:
 			_reached()
 			return
 	if d.length() < radius:
@@ -485,6 +492,7 @@ func _arrive() -> void:
 			body.sit_at(_card_seat[0], _card_seat[1])
 			_stay_for(1e9, "Sitting_Idle")
 		"oodi":
+			_sing_arrived = true
 			_face = body.global_position + _dir_yard(Vector2(0.0, 1.0))
 			_stay_for(1e9, "Idle_Talking")
 		"ylamokki":
@@ -522,6 +530,12 @@ func _hide(t: float) -> void:
 
 func _stay(delta: float) -> void:
 	_timer -= delta
+	if activity == "oodi" and _sing_spot != Vector3.INF:
+		var off := Vector2(body.global_position.x - _sing_spot.x, body.global_position.z - _sing_spot.z)
+		if off.length() > 0.35:
+			_set_path([_sing_spot])  # toinen tönäisi kaiteen viertä kulkiessaan: takaisin omalle paikalle
+			_state = "walk"
+			return
 	if activity == "sauna" and body.pose.begins_with("Sitting"):
 		_loyly_t -= delta
 		if _loyly_t <= 0.0:

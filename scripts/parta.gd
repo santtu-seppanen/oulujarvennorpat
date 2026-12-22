@@ -79,6 +79,8 @@ static func density(dy: float, p: Vector3, n: Vector3) -> float:
 	# Leukalinja (leuan kärjessä 0,24, leuan kulmassa korvan alla 0,2): sen alla vain kurkku keskellä, ei kaulan kylkiä.
 	var jaw := lerpf(0.24, 0.2, k)
 	d *= 1.0 - smoothstep(jaw, jaw + 0.012, dy) * smoothstep(0.022, 0.042, ax)
+	# Leuan kulman takana (korvan alla) leukalinja kääntyy ylös: kaulan kylkeen ei jää sänkeä.
+	d *= 1.0 - smoothstep(jaw - 0.02, jaw, dy) * smoothstep(0.1, 0.06, p.z) * smoothstep(0.03, 0.05, ax)
 	# Kurkku: leuan alla, harvenee alaspäin; sivuilla ja takana ei.
 	d *= smoothstep(THROAT + 0.01, THROAT - 0.02, dy)
 	if dy > 0.24:
