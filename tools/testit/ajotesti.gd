@@ -82,6 +82,7 @@ func _process(delta: float) -> bool:
 		0:
 			if clock > 2.0:
 				p.global_position = car.global_position + Vector3(-2.0, 0.3, 0.0)
+				p.set_dressed(true)  # Happy Beachille puettuna
 				main._interaction().cb.call()
 				check(car.driver == p, "rattiin")
 				_key("forward", true)

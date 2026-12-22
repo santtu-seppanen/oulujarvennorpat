@@ -89,6 +89,10 @@ func _process(delta: float) -> bool:
 			if t > 0.5:
 				var it: Dictionary = main._interaction()
 				check(str(it.get("text", "")).contains("nouse autoon"), "kehote: %s" % it.get("text", ""))
+				check(not p.dressed, "mökillä ollaan alasti")
+				it.cb.call()
+				check(car.driver == null, "alasti ei lähdetä Happy Beachille")
+				p.set_dressed(true)  # ylämökissä pukeutuminen (vaatetesti.gd)
 				it.cb.call()
 				check(car.driver == p and p.hidden_inside, "kuljettaja rattiin")
 				check(main._ride_crew.size() == 3, "porukka kyytiin (%d)" % main._ride_crew.size())

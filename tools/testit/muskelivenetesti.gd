@@ -66,6 +66,9 @@ func _process(_d: float) -> bool:
 				var it: Dictionary = main._interaction()
 				check(str(it.get("text", "")).contains("muskeliveneeseen"), "kehote laiturilla: %s" % it.get("text", ""))
 				it.cb.call()
+				check(vn.driver == null, "alasti ei lähdetä veneellä Happy Beachille")
+				main.player.set_dressed(true)  # ylämökissä pukeutuminen (vaatetesti.gd)
+				it.cb.call()
 				check(vn.driver == main.player and main.player.pose == "Sitting_Idle", "pelaaja istuu veneen kuljettajaksi")
 				var seats := {}
 				var riders := 0

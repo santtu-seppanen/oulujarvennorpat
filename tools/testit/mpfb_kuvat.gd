@@ -1,5 +1,5 @@
 extends Node3D
-## MPFB-rungot kuvina: porukka (neljä päähahmoa), Happy Beachin vieraat ja animaatioita.
+## MPFB-rungot kuvina: porukka (neljä päähahmoa alasti ja puettuna), Happy Beachin vieraat ja animaatioita.
 ## Ajo: godot --path . tools/testit/mpfb_kuvat.tscn -- <kansio>
 
 const Looks := preload("res://scripts/looks.gd")
@@ -76,6 +76,20 @@ func _run() -> void:
 		await _shot("parta_sivulta", Vector3(-0.8, 1.58, -0.1), Vector3(0, 1.55, 0), 28.0)
 		get_tree().quit()
 		return
+	_clear(cs)
+	var dressed := []
+	for i in 4:
+		dressed.append(Porukka.dressed(i))
+	cs = _row(dressed, "Idle", 1.0)
+	for i in 6:
+		await get_tree().process_frame
+	await _shot("porukka_puettuna", Vector3(0, 1.1, -4.6), Vector3(0, 0.95, 0), 32.0)
+	_clear(cs)
+	cs = _row(crew, "Walk", 1.0)
+	for i in 30:
+		await get_tree().process_frame
+	await _shot("porukka_kavelee_sivulta", Vector3(-4.6, 1.0, 0.0), Vector3(0, 0.9, 0), 40.0)
+	await _shot("porukka_lantio", Vector3(0, 0.95, -2.0), Vector3(0, 0.9, 0), 26.0)
 	_clear(cs)
 	var guests := [Looks.sinikka_seura(), Looks.sinikka_bikini(), Looks.CASHIER, Looks.ANNA_LIISA, Looks.PAIVI, Looks.TERO, Looks.ARTO, Looks.JEMMARI]
 	cs = _row(guests, "Idle", 1.0)

@@ -133,7 +133,8 @@ const TERO := {
 ## tuubitoppi, revityt minifarkkushortsit ja punaiset korkokengät, kesärusketus; leveälierinen olkihattu,
 ## isot aurinkolasit ja kultaiset rengaskorvakorut (glam, ks. add_glam).
 const SINIKKA := {
-	"model": "female", "shirt": Color(0.82, 0.02, 0.1), "pants": Color(0.38, 0.5, 0.7), "shoes": Color(0.78, 0.02, 0.08),
+	"model": "female", "mpfb_kind": "f_sinikka",  # MPFB: f_slim isommilla rinnoilla (Normipäivä-Vaalan oma runko)
+	"shirt": Color(0.82, 0.02, 0.1), "pants": Color(0.38, 0.5, 0.7), "shoes": Color(0.78, 0.02, 0.08),
 	"hair": "Hair_Long", "hair_color": Color(0.98, 0.92, 0.72), "height": 1.76, "shine": 0.85, "bulk": -0.2,
 	"curves": 1.0, "bust": 2.7, "skin": Color(1.0, 0.97, 0.93), "bare_skin": Color(0.8, 0.58, 0.46), "glam": true,
 	"shorts_y": 0.8, "crop_y": 1.23, "tube_y": 1.41, "sleeve_x": 0.2, "denim": true,
@@ -148,7 +149,7 @@ static func sinikka_seura() -> Dictionary:
 static func sinikka_bikini() -> Dictionary:
 	var look: Dictionary = SINIKKA.duplicate()
 	look.merge({"shirt": Color(0.9, 0.05, 0.12), "pants": Color(0.9, 0.05, 0.12), "shoes": Color(0.95, 0.75, 0.62), "shine": 0.7,
-		"denim": false, "string_bikini": true}, true)
+		"denim": false, "string_bikini": true, "barefoot": true, "shoe": "paljas"}, true)
 	for k in ["crop_y", "tube_y", "sleeve_x", "shorts_y"]:
 		look.erase(k)
 	return look
@@ -200,8 +201,6 @@ static func make(parent: Node3D, look: Dictionary) -> Node3D:
 	if look.get("player", false):
 		c.set_meta("player_body", true)
 		_add_player_gear(c, look)
-	if look.get("beard", false) and c.get("_mpfb_kind") != "":
-		add_beard(c, look.get("hair_color", Color(0.25, 0.18, 0.12)))
 	if look.get("glam", false):
 		add_glam(c, look.get("glam_hat", true))
 	if look.get("chaplin", false):
@@ -211,27 +210,6 @@ static func make(parent: Node3D, look: Dictionary) -> Node3D:
 	if look.get("army", false):
 		add_army_uniform(c)
 	return c
-
-
-## Sänkiparta MPFB-hahmolle: ellipsoidikuori leuan ja poskien päällä (shaders/parta.gdshader).
-const BEARD_POS := Vector3(0, 0.025, -0.04)
-const BEARD_SIZE := Vector3(0.082, 0.088, 0.105)
-static func add_beard(c: Node3D, col: Color) -> void:
-	var sm := ShaderMaterial.new()
-	sm.shader = load("res://shaders/parta.gdshader")
-	sm.set_shader_parameter("color", col.darkened(0.35))
-	sm.set_shader_parameter("sc", BEARD_SIZE * 2.0)
-	var mi := MeshInstance3D.new()
-	var sp := SphereMesh.new()
-	sp.radial_segments = 48
-	sp.rings = 32
-	mi.mesh = sp
-	mi.scale = BEARD_SIZE * 2.0
-	mi.material_override = sm
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var holder := Node3D.new()  # attach ylikirjoittaa solmun transformin: skaala omassa lapsessaan
-	holder.add_child(mi)
-	c.attach("Head", holder, BEARD_POS)
 
 
 ## Glamour-asusteet päähän: leveälierinen olkihattu punaisella nauhalla, isot tummat aurinkolasit ja kultaiset

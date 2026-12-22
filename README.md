@@ -19,10 +19,10 @@ Jaakko tai Jukka) ja ajankohta; muita ohjaa tietokone.
 | A / D | käänny |
 | Shift | juokse (kuluttaa kuntoa), uidessa ui nopeammin |
 | Välilyönti | hyppää |
-| E | nouse kumiveneeseen / veneestä; veneessä W/S soutaa, A/D kääntää ja Q aloittaa tutkimusmatkan viinakätkölle; alamökissä istu lauteille, heitä löylyä, paista pyttipannua (Marko), keitä aamukahvit (Jukka), istu pöytään; halkovajassa halot syliin ja löylyhuoneessa halko kiukaaseen (sammunut kiuas sytytetään minipelillä); ylämökin ovella päikkärit; mustikkamättäällä syö mustikoita; nuotiolla grillikatoksen takana makkaranpaisto (E) ja "Muistatko kun" -tarinat (Q); keittiön pöydässä Q: ysäritrivia; ylämökin edessä Spartan pinkiponki (syötä ja lyö); vedessä alamökin edustalla amerikanpallo (amerikkalaisen jalkapallon heittely: heitä ja ota kiinni) |
+| E | nouse kumiveneeseen / veneestä; veneessä W/S soutaa, A/D kääntää ja Q aloittaa tutkimusmatkan viinakätkölle; alamökissä istu lauteille, heitä löylyä, paista pyttipannua (Marko), keitä aamukahvit (Jukka), istu pöytään; halkovajassa halot syliin ja löylyhuoneessa halko kiukaaseen (sammunut kiuas sytytetään minipelillä); ylämökin ovella päikkärit; mustikkamättäällä syö mustikoita; nuotiolla grillikatoksen takana makkaranpaisto (E) ja "Muistatko kun" -tarinat (Q); keittiön pöydässä Q: ysäritrivia; ylämökin edessä Spartan pinkiponki (syötä ja lyö) ja sen vieressä majavapallo (läimäise pallo hännällä); vedessä alamökin edustalla amerikanpallo (amerikkalaisen jalkapallon heittely: heitä ja ota kiinni) |
 | A / D (minipelissä) | pöydässä ja lauteilla katse kääntyy (myös hiiren oikea nappi pohjassa korttipöydässä) |
-| Q | kätköllä (saunan takana, rannan rinteessä tai tutkimusmatkan kätköllä) huikka viinaa (E = olut); huussin ovella kakkonen (E = ykkönen); veneessä tutkimusmatka viinakätkölle (uudelleen Q keskeyttää) |
-| F | lopettaa huussin minipelin, rinteeseen virtsaamisen, rantatenniksen tai pallon heittelyn |
+| Q | kätköllä (saunan takana, rannan rinteessä tai tutkimusmatkan kätköllä) huikka viinaa (E = olut); huussin ovella kakkonen (E = ykkönen); ylämökin ovella vaatteet päälle tai pois (Happy Beachille lähdetään puettuna); veneessä tutkimusmatka viinakätkölle (uudelleen Q keskeyttää) |
+| F | lopettaa huussin minipelin, rinteeseen virtsaamisen, rantatenniksen, majavapallon tai pallon heittelyn |
 | Enter | keskustelu: kirjoita viesti, Enter lähettää ja Esc peruu; viesti näkyy puhekuplana hahmon yläpuolella ja luetaan ääneen puhesynteesillä |
 | T (pohjassa) | kelaa aikaa 20-kertaisesti |
 | M | kartta: rulla zoomaa, klikkaus asettaa kohteen kompassiin ja tutkaan |
@@ -228,6 +228,38 @@ Vedessä E aloittaa, ja tietokoneen hahmot kahlaavat paikoilleen. E heittää ja
 spiraalina, ja heitot lasketaan, kunnes pallo putoaa veteen ja jää kellumaan. Ennätys on oma ja yhteinen, ja
 moninpelissä pallo kulkee koneelta toiselle kuten tenniksessä. F lopettaa. Testi: `tools/testit/heittelytesti.gd`.
 
+### Majavapallo: pingismaila häntänä
+
+Spartan pinkipongin kentän vieressä ylämökin edessä on oma majavapallokenttä: 8 × 6 m ruohoa valkoisine rajoineen,
+keskiympyrä ja kyltti, jossa näkyy pisin ralli (`scripts/majavapallo.gd`, pohjana `pallopeli.gd`). Kentällä E aloittaa,
+ja kaikki konttaavat nelinkontin: takapuoleen kiinnitetty pingismaila on majavan häntä. Pöytää ei ole.
+- Pallo lyödään hännällä ja lähtee sinne, minne takapuoli osoittaa, joten pelaajat ovat takapuolet keskelle päin.
+  E läimäisee: lantio työntyy taakse ja häntä nousee palloa kohti. Konttaaja liikkuu hitaasti (W/S, A/D kääntää).
+- Pallo saa pompata ruohossa kerran (myös suoraan ilmasta saa lyödä); keltainen rengas näyttää omalle vuorolle tulevan
+  pallon ensimmäisen pompun. Toinen pomppu, kentältä karkaaminen tai lyömättä jääminen antaa pisteen viimeksi lyöneelle;
+  ensimmäisellä pompulla rajojen yli mennyt lyönti antaa pisteen kohteelle. 11 pistettä voittaa erän, ja syöttää
+  edellisen pisteen voittaja.
+- Pingispallo on kevyt: lentoradassa on ilmanvastus (sama laskenta kaikilla koneilla). Tietokoneen hahmot konttaavat
+  niin, että häntä on pallon tulokohdassa; humala heikentää osumia. F lopettaa.
+- Moninpelissä kuten muissa pallopeleissä: lyönnit ja pisteet kaikille, tilanne ja pisteet hostilta.
+
+Testi: `tools/testit/majavapallotesti.gd` (`--headless --fixed-fps 60`), kuvakaappaukset `tools/testit/majavapallo_kuvat.gd`.
+
+## Mökillä alasti, Happy Beachille puettuna
+
+Porukka (Santtu, Marko, Jaakko ja Jukka) on Normipäivän MPFB-hahmoja kuten muutkin, ja mökillä ollaan suomalaiseen
+tapaan alasti ja paljain jaloin (`scripts/porukka.gd` `look`). Happy Beachille ei lähdetä alasti: autoon tai
+muskeliveneeseen nousu mökin päästä estetään, kunnes on pukeutunut. Ylämökin ovella Q pukee t-paidan, farkut ja kengät
+(`dressed`) ja riisuu ne taas, kun palataan. Kun pelaaja pukeutuu tai riisuutuu, tietokoneen hahmot käyvät ylämökissä
+tekemässä samoin (`ai.gd` `change_clothes`), ja mökille palattua ne käyvät riisuutumassa itse. Jos joku ei ehtinyt
+ylämökkiin ennen lähtöä, hän nousee kyytiin puettuna. Lauantain tarinassa on tehtävä "Pukeudu ylämökissä".
+Saapumiskohtauksessa vaatteet heitetään pois pihalla, ja loppukohtauksessa puetaan ennen autoon nousua.
+Tila kulkee moninpelissä hahmon tilan mukana. Testi: `tools/testit/vaatetesti.gd`, kuvat `tools/testit/mpfb_kuvat.gd`.
+
+Hahmomallit ovat Normipäivä-Vaalan uusimpia (MPFB-rungot, `_lisa.glb`-lisäosat: paljaat jalkaterät ja sukuelimet,
+jotka roikkuvat ja heilahtavat liikkeessä, sekä maltillinen karvoitus ihon varjostimessa). Sänkiparta piirretään ihoon
+maskina (`scripts/parta.gd`).
+
 ## Tarina: mökkiviikonloppu torstaista sunnuntaihin
 
 Valikon oletusajankohta "Mökkiviikonloppu to–su (tarina)" alkaa torstaina klo 16 (`scripts/tarina.gd`). Joka päivä on omat
@@ -391,7 +423,8 @@ Data tehdään uudelleen komennolla `tools/kartta/bake.py` (ks. [tools/kartta/LU
 | `scripts/tutkimusmatka.gd`, `scripts/retkimusiikki.gd` | tutkimusmatka kumiveneellä viinakätkölle porukka vanavedessä; Chariots of Fire -pätkä ja valmiiksi laskettu generoitu silmukka |
 | `scripts/ranta.gd` | hiekkaranta ja viinakätkö rannan rinteessä |
 | `scripts/kahvi.gd`, `scripts/mustikat.gd` | Jukan aamukahvit liedellä; mustikkamättäät, jotka pidentävät virtsauskaarta |
-| `scripts/pallopeli.gd`, `scripts/rantatennis.gd`, `scripts/amerikanpallo.gd` | yhteiset pallopelit: pohja (osallistujat, moninpeli, lentorata, tekoäly, ennätys), rantatennis ylämökin edessä ja amerikkalaisen jalkapallon heittely vedessä |
+| `scripts/pallopeli.gd`, `scripts/rantatennis.gd`, `scripts/amerikanpallo.gd`, `scripts/majavapallo.gd` | yhteiset pallopelit: pohja (osallistujat, moninpeli, lentorata, tekoäly, ennätys), rantatennis ylämökin edessä, amerikkalaisen jalkapallon heittely vedessä ja majavapallo |
+| `scripts/mpfb_rig.gd`, `scripts/lukko.gd`, `scripts/parta.gd`, `shaders/mpfb_*.gdshader` | Normipäivä-Vaalan MPFB-hahmot (rungot, lisäosat, karvoitus) ja sänkiparta ihoon |
 | `scripts/paikkarit.gd` | päikkäreiden välianimaatio: porukka nukkumassa ylämökissä |
 | `scripts/wc_game.gd`, `scripts/rinnepissa.gd` | huussin minipeli ja rinteeseen virtsaaminen |
 | `scripts/porukka.gd`, `scripts/ai.gd` | hahmot ja tietokoneen ohjaus |
@@ -404,7 +437,7 @@ Data tehdään uudelleen komennolla `tools/kartta/bake.py` (ks. [tools/kartta/LU
 - Korkeusmalli, maastotietokanta ja laserkeilausaineisto © Maanmittauslaitos (CC BY 4.0)
 - MVMI-kartta-aineisto 2023 © Luonnonvarakeskus (CC BY 4.0)
 - © OpenStreetMap-tekijät (ODbL)
-- Hahmot ja animaatiot: Quaternius (CC0); äänet: OpenGameArt ja Kenney (CC0), ks. `assets/sounds/LICENSE.md`
+- Hahmot ja animaatiot: Quaternius (CC0) ja MakeHuman/MPFB 2 (CC0, ks. `assets/characters/mpfb/LICENSE.txt`); äänet: OpenGameArt ja Kenney (CC0), ks. `assets/sounds/LICENSE.md`
 
 
 ## Kartta ja suorituskyky

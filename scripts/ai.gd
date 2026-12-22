@@ -43,6 +43,9 @@ var _card_seat: Array = []
 var _seat_s := -1  # lauteiden paikka, jolle ollaan menossa
 var _logs := false  # halot sylissä matkalla kiukaalle
 var _nap_day := -1  # päivä, jolloin päikkärit on jo nukuttu
+var _dress_to := false  # "vaatteet": päälle (true) vai pois
+const LINES_DRESS := ["Housut jalkaan, lähdetään Happy Beachille!", "Pitää varmaan laittaa jotain päälle.", "Vaatteet niskaan, kohta mennään."]
+const LINES_UNDRESS := ["Kotona ollaan, vaatteet pois!", "Ah, mökillä ei tarvita vaatteita.", "Farkut pois, nyt on hyvä."]
 const LINES_NAP := ["Nyt päikkäreille!", "Kello on neljä – päikkäriaika.", "Mä meen ottaan nokoset ylämökkiin.",
 	"Päikkärit kutsuu, tuutteko?", "Pieni torkku ennen saunaa."]
 const LINES_JUKKA := ["Te nukutte, mä keitän kahvit.", "Ei mulle päikkäreitä – kahvia!"]
@@ -78,7 +81,7 @@ func think(delta: float) -> void:
 	if activity == "":
 		_choose()
 	# Auringonlasku vetää laiturille (paitsi saunassa, hellalla ja korttipöydässä olevia).
-	if _sunset() and not activity in ["aurinko", "kortit", "nuotio", "sauna", "kokkaus", "kahvi", "grilli", "oodi", "yo"] and _state != "hidden":
+	if _sunset() and not activity in ["aurinko", "kortit", "nuotio", "sauna", "kokkaus", "kahvi", "grilli", "oodi", "yo", "vaatteet"] and _state != "hidden":
 		_start("aurinko")
 	match _state:
 		"walk":
@@ -193,6 +196,18 @@ func go_to_bed() -> void:
 func queue(a: String) -> void:
 	if activity != a:
 		_want = a
+
+
+## Vaatteet päälle (Happy Beachille lähtö) tai pois (takaisin mökillä): käydään ylämökissä vaihtamassa (main.gd).
+func change_clothes(on: bool) -> void:
+	if body.boat != null or body.dressed == on or activity in ["yo", "paikkarit"]:
+		return
+	if body.pose.begins_with("Sitting"):
+		body.stand_up()
+	_dress_to = on
+	_next = ""
+	mokki.talk.emit(name, (LINES_DRESS if on else LINES_UNDRESS)[rng.randi() % 3])
+	_start("vaatteet")
 
 
 ## Joku muu meni päikkäreille (main.gd): mukaan ylämökkiin, paitsi Jukka (kahvit).
@@ -321,7 +336,7 @@ func _start(a: String) -> void:
 			goal = "katko"
 		"uinti":
 			goal = "uinti" + str(rng.randi_range(1, 3))
-		"ylamokki", "paikkarit", "yo":
+		"ylamokki", "paikkarit", "yo", "vaatteet":
 			goal = "ylamokki_ovi"
 		"huussi":
 			goal = "huussi"
@@ -474,6 +489,9 @@ func _arrive() -> void:
 			_stay_for(1e9, "Idle_Talking")
 		"ylamokki":
 			_hide(rng.randf_range(25.0, 60.0))
+		"vaatteet":
+			body.set_dressed(_dress_to)  # ylämökin sisällä (piilossa) vaihdetaan vaatteet
+			_hide(rng.randf_range(5.0, 9.0))
 		"yo":
 			_hide(1e9)  # nukutaan aamuun asti (main.gd herättää: wake_up)
 		"paikkarit":

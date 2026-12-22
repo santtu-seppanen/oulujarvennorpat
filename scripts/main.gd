@@ -30,6 +30,7 @@ const WcGame := preload("res://scripts/wc_game.gd")
 const SytytysGame := preload("res://scripts/sytytys_game.gd")
 const Rinnepissa := preload("res://scripts/rinnepissa.gd")
 const Rantatennis := preload("res://scripts/rantatennis.gd")
+const Majavapallo := preload("res://scripts/majavapallo.gd")
 const Amerikanpallo := preload("res://scripts/amerikanpallo.gd")
 const Tutkimusmatka := preload("res://scripts/tutkimusmatka.gd")
 const Auto := preload("res://scripts/auto.gd")
@@ -95,8 +96,9 @@ var _sytytys_for := "sauna"  # mitä sytytysminipeli sytyttää: "sauna" | "nuot
 var sytytys: CanvasLayer = null  # saunan sytytys käynnissä (sytytys_game.gd)
 var siima_found := false  # siimakela löydetty alamökin itäpuolelta: pajatson siimahuijaus (pajatso_game.gd)
 var tennis: Node3D  # Spartan pinkiponki ylämökin edessä (rantatennis.gd)
+var majava: Node3D  # majavapallo pinkipongin kentän vieressä (majavapallo.gd)
 var heittely: Node3D  # amerikanpallo: heittely vedessä (amerikanpallo.gd)
-var ballgames: Array = []  # yhteiset pallopelit (pallopeli.gd): tennis ja heittely
+var ballgames: Array = []  # yhteiset pallopelit (pallopeli.gd): tennis, heittely ja majavapallo
 var maine := 50  # mainepisteet 0-100: laskevat mm. liiallisesta flirttailusta Sinikan kanssa (baari.gd)
 var grilli: Node  # Markon pihvit grillikatoksessa (grilli.gd)
 var saapuminen: Node  # saapumiskohtaus uuden pelin alussa (saapuminen.gd)
@@ -161,6 +163,7 @@ func _ready() -> void:
 		var b := OnFoot.new()
 		b.world = world
 		b.look = Porukka.look(i)
+		b.crew_index = i
 		b.display_name = Porukka.CREW[i].name
 		add_child(b)
 		Porukka.decorate(i, b.body())
@@ -266,10 +269,13 @@ func _ready() -> void:
 	tennis = Rantatennis.new()
 	tennis.game = self
 	add_child(tennis)
+	majava = Majavapallo.new()
+	majava.game = self
+	add_child(majava)
 	heittely = Amerikanpallo.new()
 	heittely.game = self
 	add_child(heittely)
-	ballgames = [tennis, heittely]
+	ballgames = [tennis, heittely, majava]
 	retki = Tutkimusmatka.new()
 	retki.game = self
 	add_child(retki)
@@ -526,6 +532,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_booze()
 	elif event.is_action_pressed("drink") and activity == "" and _can_act() and Mokki.at_outhouse(player.global_position):
 		_start_wc("kakkonen")
+	elif event.is_action_pressed("drink") and activity == "" and _can_act() and Mokki.at_cabin_door(player.global_position):
+		_toggle_dress()
 
 
 func _near_siima() -> bool:
@@ -936,6 +944,40 @@ func lose_maine(n: int, why: String) -> void:
 	tarina._dirty = true
 
 
+## Ylämökin ovella E: päikkärit tai yöunet (Q vaihtaa vaatteet, _toggle_dress).
+func _cabin_door_interaction() -> Dictionary:
+	if Porukka.CREW[player_index].name == "Jukka" and not Ai.night_hours(sun):
+		return {"text": "Jukka ei nuku päikkäreitä – aamukahvit keitetään alamökin liedellä"}
+	if Ai.night_hours(sun):
+		return {"text": "E: yöunille ylämökkiin (koko porukka seuraa, aamu klo 7)", "cb": func() -> void: _nap(true)}
+	if not Ai.nap_hours(sun):
+		if not sun.after_first_day():
+			return {"text": "Päikkärit alkavat vasta perjantaina. Yöunet klo 0–5."}
+		return {"text": "Päikkärit nukutaan klo 15–18 ja yöunet klo 0–5 (nyt klo %02d.%02d)" % [sun.local().hour, sun.local().minute]}
+	return {"text": "E: päikkärit ylämökissä", "cb": func() -> void: _nap()}
+
+
+## Ylämökissä vaatteet päälle tai pois: mökillä ollaan alasti, Happy Beachille lähdetään puettuna (auto ja muskelivene).
+## Tietokoneen hahmot seuraavat esimerkkiä (ai.gd change_clothes).
+func _toggle_dress() -> void:
+	var on: bool = not player.dressed
+	player.set_dressed(on)
+	Sfx.play("cloth", -6.0)
+	toast("Vaatteet päälle: nyt voi lähteä Happy Beachille." if on else "Vaatteet pois: mökillä ollaan alasti.", 3.0)
+	for j in crew.size():
+		var b: CharacterBody3D = crew[j]
+		if j != player_index and crew_modes[j] == "ai" and b.brain != null and b.dressed != on:
+			b.brain.change_clothes(on)
+	if on:
+		tarina.complete("pukeudu")
+
+
+
+## Takaisin mökillä: tietokoneen hahmo käy ylämökissä riisuutumassa (ai.gd change_clothes).
+func _undress_ai(b: CharacterBody3D) -> void:
+	if b.dressed and b.brain != null:
+		b.brain.change_clothes(false)
+
 ## Lyhyt ilmoitus ruudun alareunaan.
 func toast(text: String, secs := 3.0) -> void:
 	_toast.text = text
@@ -986,15 +1028,9 @@ func _interaction() -> Dictionary:
 	if bush >= 0:
 		return {"text": "E: syö mustikoita (suihku paranee)", "cb": func() -> void: _eat_berries(bush)}
 	if Mokki.at_cabin_door(player.global_position):
-		if Porukka.CREW[player_index].name == "Jukka" and not Ai.night_hours(sun):
-			return {"text": "Jukka ei nuku päikkäreitä – aamukahvit keitetään alamökin liedellä"}
-		if Ai.night_hours(sun):
-			return {"text": "E: yöunille ylämökkiin (koko porukka seuraa, aamu klo 7)", "cb": func() -> void: _nap(true)}
-		if not Ai.nap_hours(sun):
-			if not sun.after_first_day():
-				return {"text": "Päikkärit alkavat vasta perjantaina. Yöunet klo 0–5."}
-			return {"text": "Päikkärit nukutaan klo 15–18 ja yöunet klo 0–5 (nyt klo %02d.%02d)" % [sun.local().hour, sun.local().minute]}
-		return {"text": "E: päikkärit ylämökissä", "cb": func() -> void: _nap()}
+		var door_it := _cabin_door_interaction()
+		door_it.text = String(door_it.text) + " · Q: " + ("riisuudu" if player.dressed else "pukeudu Happy Beachille")
+		return door_it
 	if tarjoilu.near(player.global_position) and player.boat == null:
 		var t := "Tarjoilupöytä"
 		var opts: Array[String] = []
@@ -1019,6 +1055,9 @@ func _interaction() -> Dictionary:
 			"cb": func() -> void: start_activity("makkara")}
 	if tennis.can_start(player.global_position) and player.boat == null:
 		return {"text": "E: Spartan pinkiponki koko porukalla (ennätys %d lyöntiä)" % tennis.record, "cb": tennis.start}
+	if majava.can_start(player.global_position) and player.boat == null:
+		return {"text": "E: majavapallo: konttaa, pingismaila häntänä, pallo hännällä kaverille (pisin ralli %d)" % majava.record,
+			"cb": majava.start}
 	if heittely.can_start(player.global_position) and player.boat == null:
 		return {"text": "E: amerikanpallo koko porukalla (ennätys %d heittoa)" % heittely.record,
 			"cb": heittely.start}
@@ -1089,6 +1128,9 @@ func _enter_motorboat() -> void:
 	if retki.active:
 		toast("Tutkimusmatka on kesken – lopeta se ensin (veneessä Q).", 3.0)
 		return
+	if not player.dressed and muskelivene.at == 0:
+		toast("Mökiltä ei lähdetä Happy Beachille alasti: pukeudu ensin ylämökissä (Q ylämökin ovella).", 4.0)
+		return
 	end_activity()
 	for g in ballgames:
 		g.stop()
@@ -1133,7 +1175,8 @@ func _motorboat_docked(idx: int) -> void:
 	_release_crew_boat(idx)
 	mp.send({"t": "vene", "on": false, "at": idx})
 	_map.has_target = false
-	toast("%s: vene kiinni laiturissa." % muskelivene.moorings[idx].name, 3.5)
+	toast("%s: vene kiinni laiturissa." % muskelivene.moorings[idx].name
+		+ (" Vaatteet pois ylämökissä (Q ylämökin ovella)." if idx == 0 and player.dressed else ""), 4.0)
 
 
 ## Istumapaikka muskeliveneessä (1…3): hahmon j järjestys muiden kuin kuljettajan (driver_idx) joukossa; sama kaikilla
@@ -1168,6 +1211,7 @@ func _board_crew_boat(driver_idx: int) -> void:
 		b._seated(true)
 		b.vehicle = muskelivene
 		b.vehicle_seat = _boat_slot(j, driver_idx)
+		b.set_dressed(true)  # ei ehtinyt ylämökkiin: puettuna kyytiin
 		_ride_crew.append(j)
 
 
@@ -1188,6 +1232,7 @@ func _release_crew_boat(idx: int) -> void:
 			b.controls_enabled = true
 			crew_modes[j] = ""
 			set_crew_mode(j, "ai")
+			_undress_ai(b)
 		else:
 			var fwd := Vector3(-sin(m.yaw), 0, -cos(m.yaw))
 			b.global_position = m.deck - fwd * (0.9 * (k + 1)) + Vector3(0, 0.2, 0)  # pelaaja nousee itse laiturin kohtaan deck
@@ -1213,6 +1258,7 @@ func _remote_motorboat(on: bool, driver_idx: int, at: int) -> void:
 			g.stop()
 		_board_crew_boat(driver_idx)
 		if crew_modes[player_index] == "player" and player_index != driver_idx:
+			player.set_dressed(true)  # kaveri ajaa: puettuna kyytiin
 			muskelivene.board_passenger(player, _boat_slot(player_index, driver_idx))
 		return
 	if not muskelivene.remote:
@@ -1235,6 +1281,9 @@ func _near_car() -> bool:
 func _enter_car() -> void:
 	if retki.active:
 		toast("Tutkimusmatka on kesken – lopeta se ensin (veneessä Q).", 3.0)
+		return
+	if not player.dressed and not car.near_beach_end():
+		toast("Mökiltä ei lähdetä Happy Beachille alasti: pukeudu ensin ylämökissä (Q ylämökin ovella).", 4.0)
 		return
 	end_activity()
 	for g in ballgames:
@@ -1261,7 +1310,7 @@ func _leave_car() -> void:
 	var home: bool = Vector2(car.global_position.x - Reitti.HOME_SPOT.x, car.global_position.z - Reitti.HOME_SPOT.y).length() < 60.0
 	_release_crew(home)
 	if home:
-		toast("Perillä mökillä. Porukka hajaantuu pihalle.", 3.5)
+		toast("Perillä mökillä. Porukka hajaantuu pihalle." + (" Vaatteet pois ylämökissä (Q ylämökin ovella)." if player.dressed else ""), 4.5)
 	elif Happybeach.in_camp(car.global_position):
 		toast("Camping Happy Beach! Ravintola ja baari (E ovella), hiekkaranta törmän alla. Auto odottaa parkkipaikalla.", 5.0)
 
@@ -1296,6 +1345,7 @@ func _board_crew() -> void:
 		b.pose = ""
 		b.controls_enabled = false
 		b.set_hidden_inside(true)
+		b.set_dressed(true)  # ei ehtinyt ylämökkiin: puettuna kyytiin
 		_ride_crew.append(j)
 
 
@@ -1312,6 +1362,7 @@ func _release_crew(at_home: bool) -> void:
 			b.controls_enabled = true
 			crew_modes[j] = ""
 			set_crew_mode(j, "ai")
+			_undress_ai(b)
 		else:
 			var side := -car.global_transform.basis.x
 			var back := car.global_transform.basis.z
@@ -1372,6 +1423,7 @@ func _remote_ride(on: bool) -> void:
 			g.stop()
 		_board_crew()
 		if crew_modes[player_index] == "player":
+			player.set_dressed(true)  # kaveri ajaa: puettuna kyytiin
 			car.board_passenger(player)
 		return
 	if not car.remote:

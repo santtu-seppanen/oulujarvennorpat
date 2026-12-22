@@ -8,6 +8,7 @@ const B := preload("res://scripts/build.gd")
 const Terrain := preload("res://scripts/terrain.gd")
 const Mokki := preload("res://scripts/mokki.gd")
 const Rantatennis := preload("res://scripts/rantatennis.gd")
+const Majavapallo := preload("res://scripts/majavapallo.gd")
 
 const PATCHES := 10  # mustikkapaikkoja metsässä
 const PER_PATCH := 5
@@ -54,7 +55,7 @@ func _ready() -> void:
 func _ok(q: Vector2) -> bool:
 	if Terrain.surface(q.x, q.y) != Terrain.FOREST or Terrain.h(q.x, q.y) < 1.2:
 		return false
-	if Mokki.clears_tree(q.x, q.y) or Rantatennis.in_field(Vector3(q.x, 0, q.y), 3.0):
+	if Mokki.clears_tree(q.x, q.y) or Rantatennis.in_field(Vector3(q.x, 0, q.y), 3.0) or Majavapallo.in_field(Vector3(q.x, 0, q.y), 3.0):
 		return false
 	return Mokki.wy(q).length() > 16.0
 

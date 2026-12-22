@@ -228,9 +228,7 @@ func _dress(i: int) -> void:
 	if _clothed.has(i):
 		return
 	_clothed.append(i)
-	var body: Node3D = (_crew[i] as CharacterBody3D).body()
-	body.restyle(Saapuminen._dressed(i))
-	Porukka.decorate(i, body)
+	(_crew[i] as CharacterBody3D).set_dressed(true)
 	Sfx.play("cloth", -8.0, 1.0 + 0.1 * i)
 
 
@@ -817,8 +815,7 @@ func _finish() -> void:
 	for i in _crew.size():
 		var b: CharacterBody3D = _crew[i]
 		if _clothed.has(i):
-			b.body().restyle(Porukka.look(i))  # takaisin uikkareihin, peli jatkuu mökkiaikana
-			Porukka.decorate(i, b.body())
+			b.set_dressed(false)  # vaatteet pois, peli jatkuu mökkiaikana
 		b.set_physics_process(true)
 		b.body().rotation = Vector3.ZERO
 		b.visible = true

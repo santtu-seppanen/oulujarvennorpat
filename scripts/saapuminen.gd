@@ -1,8 +1,8 @@
 extends Node
 ## Saapumiskohtaus: neljä norppaa ajaa mökin pihaan, nostaa kaljakorit takakontista, kantaa ne ylämökin kautta
-## terassille ja kaikki heittävät vaatteet pois uikkareilleen. Näytetään uuden pelin
+## terassille ja kaikki heittävät vaatteet pois: mökillä ollaan suomalaiseen tapaan alasti. Näytetään uuden pelin
 ## alussa (menu.gd) ja trailerin alkuna (tools/traileri). Kohtaus käyttää omia hahmoja (looks.gd) ja piilottaa
-## pelin hahmot siksi aikaa; lopuksi oikeat hahmot ilmestyvät terassille samoille paikoille uikkareissa.
+## pelin hahmot siksi aikaa; lopuksi oikeat hahmot ilmestyvät terassille samoille paikoille alasti.
 ##
 ## game on main.gd. Peli ajaa kohtausta itse (_process); traileri asettaa manual = true ja kutsuu step(delta) omalla
 ## kellollaan, antaa oman kameran (cam) ja piirtää häivytyksen (fade) itse.
@@ -19,8 +19,6 @@ signal finished
 const WALK := 2.0
 const CARRY := 2.6
 const START_AT := 3  # ajon aloituspiste Reitti.ROUTE:ssa (n. 30 m päässä pysäköintipaikasta)
-const SHIRTS := [Color(0.93, 0.93, 0.9), Color(0.5, 0.52, 0.56), Color(0.18, 0.28, 0.5), Color(0.55, 0.5, 0.32)]
-const JEANS := [Color(0.2, 0.28, 0.45), Color(0.18, 0.2, 0.28), Color(0.3, 0.34, 0.45), Color(0.26, 0.24, 0.2)]
 ## Kaljakorit pinoon terassille (pihan kehys u, v) ja loppuasennot (main.gd SPAWNS).
 const CRATES_AT := Vector2(-3.4, 2.6)
 
@@ -276,15 +274,9 @@ func _spawn_actors() -> void:
 			"state": "", "undressed": false, "swap_at": -1.0})
 
 
-## Päällepuettu ulkonäkö: t-paita, farkut ja kengät (uikkarit ja paljas yläruumis tulevat Porukka.look:sta).
+## Päällepuettu ulkonäkö: t-paita, farkut ja kengät (Porukka.dressed; mökillä alasti, Porukka.look).
 static func _dressed(i: int) -> Dictionary:
-	var l := Porukka.look(i)
-	l["sleeve_x"] = 0.3
-	l["shorts_y"] = -1.0
-	l["shirt"] = SHIRTS[i]
-	l["pants"] = JEANS[i]
-	l["shoes"] = Color(0.12, 0.1, 0.09)
-	return l
+	return Porukka.dressed(i)
 
 
 func _walk_to(a: Dictionary, path: Array, speed: float) -> void:
@@ -364,7 +356,7 @@ func _move_actors(delta: float) -> void:
 		n.play("Walk", 0.2, a.speed / 2.0)
 
 
-## Vaatteet pois: paita ja housut lentävät kaaressa lattialle, hahmo vaihtuu uikkareihin.
+## Vaatteet pois: paita ja housut lentävät kaaressa lattialle, hahmo jää alasti.
 func _undress(a: Dictionary) -> void:
 	a.undressed = true
 	var n: Node3D = a.node
@@ -377,7 +369,7 @@ func _undress(a: Dictionary) -> void:
 	for kind in ["shirt", "pants"]:
 		var cloth := Node3D.new()
 		game.add_child(cloth)
-		var col: Color = SHIRTS[i] if kind == "shirt" else JEANS[i]
+		var col: Color = Porukka.SHIRTS[i] if kind == "shirt" else Porukka.JEANS[i]
 		if kind == "shirt":
 			B.mesh(cloth, B.boxm(Vector3(0.5, 0.05, 0.6)), Vector3.ZERO, col)
 			B.mesh(cloth, B.boxm(Vector3(0.22, 0.05, 0.3)), Vector3(0.34, 0, -0.1), col)
@@ -390,7 +382,7 @@ func _undress(a: Dictionary) -> void:
 		_props.append({"node": cloth, "v": v, "spin": Vector3(rng.randf_range(-6, 6), rng.randf_range(-6, 6), rng.randf_range(-6, 6)),
 			"floor": Mokki.DY + 0.04, "landed": false})
 	Sfx.play("cloth", -4.0)
-	a.swap_at = _t + 0.35  # uikkarit näkyviin hetken päästä
+	a.swap_at = _t + 0.35  # paljas vartalo näkyviin hetken päästä
 
 
 func _swap_look(a: Dictionary) -> void:

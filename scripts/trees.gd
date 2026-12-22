@@ -16,6 +16,7 @@ const B := preload("res://scripts/build.gd")
 const Mokki := preload("res://scripts/mokki.gd")
 const Ranta := preload("res://scripts/ranta.gd")
 const Rantatennis := preload("res://scripts/rantatennis.gd")
+const Majavapallo := preload("res://scripts/majavapallo.gd")
 const Reitti := preload("res://scripts/reitti.gd")
 const Happybeach := preload("res://scripts/happybeach.gd")
 const Satama := preload("res://scripts/satama.gd")
@@ -92,7 +93,7 @@ func _ready() -> void:
 		var x := data_a[i * 4]
 		var z := data_a[i * 4 + 2]
 		if (absf(x) < 30.0 and absf(z) < 30.0 and Mokki.clears_tree(x, z)) or Ranta.clears_tree(x, z) \
-				or Rantatennis.clears_tree(x, z) or Tutkimusmatka.clears_tree(x, z) or Reitti.clears_tree(x, z) \
+				or Rantatennis.clears_tree(x, z) or Majavapallo.clears_tree(x, z) or Tutkimusmatka.clears_tree(x, z) or Reitti.clears_tree(x, z) \
 				or Happybeach.clears_tree(x, z) or Satama.clears_tree(x, z):
 			data_a[i * 4 + 1] = -50.0
 			data_a[i * 4 + 3] = 0.01

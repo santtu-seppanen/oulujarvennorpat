@@ -387,13 +387,18 @@ func _update_brains() -> void:
 			b.stand_up()
 		b.pose = ""
 		b.set_hidden_inside(false)
-		var br := Brain.new()
+		var br := _make_brain()
 		br.body = b
 		br.goal = _spot_pos(pl.spot)
 		br.face = _spot_pos(-1)
 		br.path = _route_to(b)
 		b.brain = br
 		_brains[i] = br
+
+
+## Tietokoneen hahmon ohjain pelissä (aliluokka voi vaihtaa, esim. majavapallo.gd konttaaja).
+func _make_brain() -> Brain:
+	return Brain.new()
 
 
 func _nearest_spot(p: Vector3, taken: Array) -> int:

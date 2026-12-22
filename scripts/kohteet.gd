@@ -7,6 +7,7 @@ const Mokki := preload("res://scripts/mokki.gd")
 const Reitti := preload("res://scripts/reitti.gd")
 const Ranta := preload("res://scripts/ranta.gd")
 const Rantatennis := preload("res://scripts/rantatennis.gd")
+const Majavapallo := preload("res://scripts/majavapallo.gd")
 const Amerikanpallo := preload("res://scripts/amerikanpallo.gd")
 const Tutkimusmatka := preload("res://scripts/tutkimusmatka.gd")
 const Happybeach := preload("res://scripts/happybeach.gd")
@@ -47,6 +48,7 @@ static func list(game: Node3D) -> Array:
 	out.append({"name": "Nuotiopaikka", "p": Vector2(game.nuotio.pos.x, game.nuotio.pos.z), "kind": "paikka", "major": false})
 	out.append({"name": "Tarjoilupöytä", "p": game.tarjoilu.pos_xz(), "kind": "paikka", "major": false})
 	out.append({"name": "Spartan pinkiponki", "p": Rantatennis.fw(0.0, 0.0), "kind": "peli", "major": false})
+	out.append({"name": "Majavapallo", "p": Majavapallo.fw(0.0, 0.0), "kind": "peli", "major": false})
 	out.append({"name": "Amerikanpallo", "p": Mokki.yw(Amerikanpallo.AREA_C.x, Amerikanpallo.AREA_C.y), "kind": "peli",
 		"major": false})
 	out.append({"name": "Hiekkaranta", "p": Vector2((Ranta.BEACH_X.x + Ranta.BEACH_X.y) * 0.5, (Ranta.BEACH_Z.x + Ranta.BEACH_Z.y) * 0.5),

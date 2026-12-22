@@ -6,6 +6,7 @@ extends CharacterBody3D
 
 const B := preload("res://scripts/build.gd")
 const Looks := preload("res://scripts/looks.gd")
+const Porukka := preload("res://scripts/porukka.gd")
 const Terrain := preload("res://scripts/terrain.gd")
 const Chat := preload("res://scripts/chat.gd")
 const Mokki := preload("res://scripts/mokki.gd")
@@ -34,6 +35,13 @@ var controls_enabled := true
 var world: Node3D
 var look: Dictionary = Looks.PLAYER
 var display_name := ""
+## Porukan jäsen (Porukka.CREW-indeksi) tai -1. Porukalla vaatetus vaihtuu: mökillä alasti, Happy Beachillä puettuna.
+var crew_index := -1
+var dressed := false
+## Konttaus (majavapallo.gd): asetettuna hahmo liikkuu nelinkontin hitaasti (CRAWL_SPEED), ei juokse eikä hyppää, ja
+## ohjaaja asettaa asennon joka ruutu (crawl.crawl_pose(self, delta)). null = tavallinen kävely.
+var crawl: Object = null
+const CRAWL_SPEED := 1.15
 var is_player := true
 var brain: RefCounted = null  # ai.gd: kun asetettu, syötteet tulevat siltä
 ## Moninpeli: hahmoa ohjataan toisella koneella, tila tulee verkosta (net_apply) ja tässä vain näytetään.
@@ -105,6 +113,17 @@ func _ready() -> void:
 
 func body() -> Node3D:
 	return _body
+
+
+## Vaatteet päälle (ylämökissä ennen Happy Beachille lähtöä) tai pois (takaisin mökillä): malli vaihdetaan paikallaan.
+func set_dressed(on: bool) -> void:
+	if crew_index < 0 or on == dressed:
+		return
+	dressed = on
+	look = Porukka.dressed(crew_index) if on else Porukka.look(crew_index)
+	if _body != null:
+		_body.restyle(look)
+		Porukka.decorate(crew_index, _body)
 
 
 func activate_camera() -> void:
@@ -399,6 +418,9 @@ func _physics_process(delta: float) -> void:
 		throttle = 0.0
 		steer = 0.0
 		jump_pressed = false
+	if crawl != null:
+		fast = false
+		jump_pressed = false
 	# Happy Beachin sisällä liike on maailman akseleilla kiinteän yläkameran mukaan (kuten Normipäivän Siitarissa).
 	var td := _top_down()
 	var td_dir := Vector3.ZERO
@@ -440,11 +462,17 @@ func _physics_process(delta: float) -> void:
 	elif surface == Terrain.SAND and not on_wood:
 		gmul = 0.9
 	var want := throttle * (RUN if running else WALK) * gmul
+	if crawl != null:
+		want = throttle * CRAWL_SPEED * gmul
 	if throttle < 0.0:
 		want *= 0.6
 	speed = move_toward(speed, want, 12.0 * delta)
 	velocity.x = fwd.x * speed
 	velocity.z = fwd.z * speed
+	if crawl != null and brain != null and controls_enabled and "side" in brain:
+		# Konttaava tietokoneen hahmo voi siirtyä sivuttain (majavapallo.gd CrawlBrain: häntä pallon kohdalle).
+		var right := global_transform.basis.x
+		velocity += Vector3(right.x, 0, right.z) * clampf(float(brain.side), -1.0, 1.0) * CRAWL_SPEED * 0.7
 	if td and td_dir.length() > 0.1:
 		velocity.x = td_dir.normalized().x * absf(speed)
 		velocity.z = td_dir.normalized().z * absf(speed)
@@ -521,6 +549,9 @@ func drunk_shake() -> Vector3:
 ## Animaatio ja askeläänet nopeuden, asennon ja pinnan mukaan: sama omalle, tekoälyn ja verkon hahmolle.
 func _animate(delta: float) -> void:
 	var s := absf(speed)
+	if crawl != null and not swimming:
+		crawl.crawl_pose(self, delta)
+		return
 	var lying := pose == "Sammunut" and not swimming
 	_body.rotation.x = -PI * 0.5 if lying else 0.0
 	_slide = _slide.move_toward(Vector3.ZERO, delta * 3.0)
@@ -568,10 +599,10 @@ func set_remote(on: bool) -> void:
 
 
 ## Tila verkkoon: [hahmo, x, y, z, suunta, nopeus, liput, asento, kaasu, kääntö]; liput 1 ui, 2 ilmassa,
-## 4 sisällä, 8 veneessä.
+## 4 sisällä, 8 veneessä, 16 puettuna.
 func net_state(index: int) -> Array:
 	var p := global_position
-	var f := (1 if swimming else 0) | (2 if airborne else 0) | (4 if hidden_inside else 0) | (8 if boat != null else 0)
+	var f := (1 if swimming else 0) | (2 if airborne else 0) | (4 if hidden_inside else 0) | (8 if boat != null else 0) | (16 if dressed else 0)
 	var th := input_throttle() if controls_enabled else 0.0
 	var st := input_steer() if controls_enabled else 0.0
 	return [index, snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), snappedf(rotation.y, 0.01),
@@ -589,6 +620,7 @@ func net_apply(a: Array) -> void:
 	if (f & 4 != 0) != hidden_inside:
 		set_hidden_inside(f & 4 != 0)
 	pose = a[7]
+	set_dressed(f & 16 != 0)
 	_net_throttle = a[8]
 	_net_steer = a[9]
 
