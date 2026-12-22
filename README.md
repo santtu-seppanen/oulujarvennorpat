@@ -299,15 +299,21 @@ Tanssi ja karaoke vapauttavat canvas-kerroksensa lopussa (aiemmin tanssin tausta
 
 **Tanssilattia (E tanssilattialla, `scripts/tanssi_game.gd`):** eurodance-rytmipeli diskopallon alla, yksin tai Sinikan kanssa (Sinikan kanssa tulos paranee 5 prosenttiyksikköä). Neljä askelkaistaa (← ↓ ↑ → eli A S W D tai nuolet): nuolet laskeutuvat osumalinjalle ja painetaan tahtiin. Biisi (138 bpm, Am–F–C–G) syntetisoidaan lennossa: jalkabasari, klappi tahdeilla 2 ja 4, ylätahdin hattu, pumppaava basso ja kertosäkeessä 16-osa-arpeggio. Osumat kasvattavat putkea ja kerrointa (×1,0 → ×1,6), huti ja väärä askel katkaisevat putken, ja humala nykii ajoitusta. 88 askelta, kesto n. 40 s; Esc / F lopettaa kesken. Pelaajan hahmo tanssii (Dance-animaatio) osumien aikana. Tulos vähintään 35 % kuittaa lauantain tarinatehtävän "tanssi". Testi: `tools/testit/tanssitesti.gd` (täydellinen tanssi, hudit, putken katkeaminen).
 
-**Striptease lavalla (`scripts/striptease.gd`, baari.gd tilat `esitys` ja `show`):** lavan oikeassa etukulmassa E aloittaa oman
-esityksen, ja Sinikan valikosta "Pyydä esiintymään lavalle" Sinikka esiintyy (pelaaja katsoo yleisön joukosta, kamera
-tanssilattian takana). Koreografia (Normipäivä-Vaalan käärmetanssin ja tankotanssin pohjalta): lanteiden keinunta, hiusten
-heilautus, kierähdys, yläosa auki selän takaa, yläosan pyöritys pään yllä ja heitto yleisöön, hartioiden shimmy ja
-loppuposeeraus. Alaosa pysyy aina päällä, ja yläosa palaa esityksen jälkeen (`character.gd set_top_visible`). Liikkeet ovat
-Idlen päällä luiden ohituksina ja käsien IK:na; pelaajan hahmo ohjataan `on_foot.gd`:n `crawl`-koukulla. Omassa esityksessä
-ennen jokaista liikettä on rytmipalkki: E tai välilyönti, kun merkki on vihreällä (alue kapenee liike liikkeeltä, humala
-heiluttaa merkkiä). Osuma tuo seteleitä (pelimerkeiksi pajatsoon ja hedelmäpeliin), ohi menee horjahdukseksi, ja kolme
-horjahdusta lopettaa esityksen; seurue ja Sinikka huutelevat kuplina. J ohje, Esc / F lopettaa. Testi:
+**Striptease ja tankotanssi lavalla (`scripts/striptease.gd`, baari.gd tilat `esitys` ja `show`):** lavan oikeassa
+etukulmassa E aloittaa oman esityksen, ja Sinikan valikosta "Pyydä esiintymään lavalle" Sinikka esiintyy (pelaaja katsoo
+yleisön joukosta). Mallina Normipäivä-Vaalan Titty Twister: lavalla kiiltävä musta pinta, valonauha etureunassa,
+metallitanko lattiasta kattoon, verhot, neonputket, kyltit "SHOW 22.00" ja "EI KOSKETA ESIINTYJÄÄ" ja esityksen ajan
+sykkivät värivalot; salissa tumma katto, joka näkyy vain alhaalta (yläkamera näkee sisään). 13 liikettä: tankoliikkeet
+(kävely tangon ympäri, keinahdus, tuulimylly, kiipeäminen ja palomiehen liuku, ilmassa jalat saksiotteessa;
+tanko_game.gd:n otteet) ja lavan etuosassa lanteiden keinunta, hiusten heilautus, yläosa auki selän takaa, yläosan
+pyöritys ja heitto yleisöön, housut alas kumartuen ja housujen heitto, shimmy ja loppuposeeraus. Housujen alla on stringi
+(`scripts/stringi.gd`, Normipäivä-Vaalan amatoori_asu.gd:n munakuppistringi: leikataan vartalon verkosta, luupainot
+vartalosta, miehillä pussi, naisilla ilman; iho painetaan alla sisään ja palautetaan lopuksi), joka jää päälle; lopuksi
+vaatteet takaisin (`character.gd set_top_visible`, `set_pants_visible`). Kamera rajataan mittaamalla niin, että tanko ja
+tanssija täyttävät ruudun, ja se tärähtää, kun ote lipsuu. Omassa esityksessä ennen jokaista liikettä on rytmipalkki
+tahtiviivoineen: E, välilyönti tai klikkaus, kun merkki on vihreällä (alue kapenee, humala heiluttaa merkkiä). Osuma tuo
+seteleitä, jotka lentävät lavalle (pelimerkeiksi pajatsoon ja hedelmäpeliin); ohi: ote lipsuu, kolmannella kerralla
+kaadut lavalle. Seurue ja Sinikka huutelevat kuplina. J ohje, Esc / F lopettaa (setelit puoliksi). Testi:
 `tools/testit/stripteasetesti.gd` (kuvat: ilman `--headless`, perään `-- <kansio>`).
 
 **Ruoka ja kahvi:** Jukan pannukahvi tarjoillaan sisällä alamökin keittiön sivutasolta (E juo kupin, ei tarvitse istua).

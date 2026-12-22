@@ -19,6 +19,7 @@ var model: Node3D
 var body_mat: ShaderMaterial
 var body_mi: MeshInstance3D  # MPFB-hahmon vartalon verkko
 var top_mi: MeshInstance3D  # näkyvä paita tai yläosa (Shirt_*), null jos ylävartalo on paljas
+var pants_mi: MeshInstance3D  # näkyvät housut (Pants_*), null ilman housuja
 var shoe_type := "paljas"
 var _mpfb_kind := ""
 var naked := false  # MPFB: ilman housuja (mpfb_pants "none"), sukuelimet näkyvissä
@@ -44,6 +45,7 @@ func _setup_mpfb(look: Dictionary) -> void:
 	_mpfb_kind = kind
 	_gen_chains = []
 	top_mi = null
+	pants_mi = null
 	shoe_type = String(look.get("shoe", "paljas" if look.has("sleeve_x") and float(look.sleeve_x) < 0.0 else "lenkkari"))
 	var barefoot: bool = look.get("barefoot", false) or shoe_type == "paljas"
 	var height := float(look.get("height", REST_HEIGHT))
@@ -88,6 +90,7 @@ func _setup_mpfb(look: Dictionary) -> void:
 		elif nm.begins_with("Pants_"):
 			show = nm == "Pants_" + pants_kind and pants_kind != "none"
 			if show:
+				pants_mi = mi
 				_mpfb_cloth(mi, (look.tracksuit.b if look.has("tracksuit") else look.get("pants", Color(0.2, 0.25, 0.4))), look)
 		elif nm == "Body":
 			body_mi = mi
@@ -245,10 +248,25 @@ func anim_length(anim_name: String) -> float:
 
 
 ## Kiertää luuta hahmon omassa avaruudessa (esim. Vector3.RIGHT = eteen/taakse heilautus) animaation päälle.
-## Yläosa pois ja takaisin (striptease.gd): paita tai yläosa piiloon, alaosa pysyy aina päällä.
+## Yläosa pois ja takaisin (striptease.gd): paita tai yläosa piiloon.
 func set_top_visible(v: bool) -> void:
 	if top_mi != null:
 		top_mi.visible = v
+
+
+## Housut pois ja takaisin (striptease.gd: housujen alla stringi, stringi.gd).
+func set_pants_visible(v: bool) -> void:
+	if pants_mi != null:
+		pants_mi.visible = v
+
+
+## Vaatekappaleen väri (paita tai housut, _mpfb_cloth), heitettävän kappaleen sävyksi.
+static func cloth_color(mi: MeshInstance3D, fallback: Color) -> Color:
+	if mi != null and mi.material_override is ShaderMaterial:
+		var c: Variant = (mi.material_override as ShaderMaterial).get_shader_parameter("color")
+		if c is Color:
+			return c
+	return fallback
 
 
 func set_override(bone: String, axis: Vector3, angle: float) -> void:

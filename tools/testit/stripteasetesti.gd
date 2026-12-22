@@ -3,10 +3,12 @@ extends SceneTree
 ##   godot --headless --fixed-fps 60 --path . -s tools/testit/stripteasetesti.gd
 ##   kuvat: godot --fixed-fps 60 --path . -s tools/testit/stripteasetesti.gd -- <kansio>
 ## - Sinikan show: Sinikka lavalla yleisöön päin, kamera yleisössä, yläosa irtoaa liikkeen "Yläosa auki" lopussa ja
-##   lentää yleisöön, alaosa pysyy; lopussa yläosa takaisin, Sinikka tiskille, luiden ohitukset nollassa.
+##   lentää yleisöön; housut alas, stringi (stringi.gd) näkyviin ja housut yleisöön; lopussa vaatteet takaisin, stringi
+##   pois ja iho ennallaan, Sinikka tiskille, luiden ohitukset nollassa.
 ## - Pelaajan esitys: lavan toimintopiste, rytmipalkki ennen jokaista liikettä, osumat tuovat seteleitä, seitsemän
 ##   liikettä loppuun ("valmis"), setelit pelimerkkeihin, pelaajan oma animointi (crawl) palaa.
-## - Kolme ohi mennyttä painallusta: esitys loppuu ("horjui").
+## - Tankoliikkeet: keinahdus tangon vieressä, kiipeäminen nostaa tanssijan tangossa; setelit lentävät lavalle.
+## - Kolme ohi mennyttä painallusta: ote lipsuu kahdesti, kolmannella kaatuminen ja esitys loppuu ("horjui").
 
 var main: Node3D
 var fails := 0
@@ -40,16 +42,33 @@ func check(ok: bool, what: String) -> void:
 		fails += 1
 
 
-func shot(name: String) -> void:
-	if out == "" or shots.has(name):
-		return
+## Kuva kerran (kansio annettu); palauttaa true ensimmäisellä kerralla, jolloin samaan kohtaan liittyvät tarkistukset
+## ajetaan kerran.
+func shot(name: String) -> bool:
+	if shots.has(name):
+		return false
 	shots[name] = true
-	root.get_texture().get_image().save_png("%s/%s.png" % [out, name])
-	print("kuva ", name)
+	if out != "":
+		root.get_texture().get_image().save_png("%s/%s.png" % [out, name])
+		print("kuva ", name)
+	return true
 
 
 func _strip() -> Node:
 	return main.baari._strip
+
+
+## Liikkeen indeksi nimellä (striptease.gd MOVES).
+func _mi(nimi: String) -> int:
+	for i in S.MOVES.size():
+		if S.MOVES[i].nimi == nimi:
+			return i
+	return -1
+
+
+## Liike käynnissä ja vähintään t sekuntia kulunut.
+func _at(s: Node, nimi: String, t: float) -> bool:
+	return s != null and s._phase == "move" and s._i == _mi(nimi) and s._pt > t
 
 
 func _process(_d: float) -> bool:
@@ -75,40 +94,63 @@ func _process(_d: float) -> bool:
 			main.start_activity("baari")
 			var s: Node = _strip()
 			check(s != null and s.get_script() == S and not s.interactive and s.dancer == h.sinikka, "Sinikan show alkaa (ei pelattava)")
+			if s == null:
+				step = 11
+				return false
 			var sk: Node3D = h.sinikka
 			check(sk.top_mi != null and sk.top_mi.visible, "Sinikalla yläosa alussa")
 			check(get_root().get_viewport().get_camera_3d() == s._cam, "kamera yleisössä")
 			step = 2
 		2:
 			var s: Node = _strip()
-			if s._phase == "move" and s._i == 1 and s._pt > 1.6:
-				shot("sinikka_1_hiukset")
-			if s._phase == "move" and s._i == 3 and s._pt > 1.8:
-				shot("sinikka_3_solmu")
-			if s._phase == "move" and s._i == 4 and s._pt > 1.2:
-				shot("sinikka_4_pyoritys")
+			if _at(s, "Kävely tangon ympäri", 1.5):
+				shot("sinikka_0_kavely")
+			if _at(s, "Keinahdus", 1.5):
+				if shot("sinikka_2_keinahdus"):
+					check(s._mover.global_position.distance_to(s.pole_base) < 0.35, "keinahdus tangon vieressä")
+			if _at(s, "Hiusten heilautus", 1.6):
+				shot("sinikka_3_hiukset")
+			if _at(s, "Yläosa auki", 1.8):
+				shot("sinikka_4_solmu")
+			if _at(s, "Yläosan heitto", 1.2):
+				shot("sinikka_5_pyoritys")
 				var sk: Node3D = h.sinikka
 				check(not sk.top_mi.visible and s._prop != null, "yläosa irti ja kädessä")
 				var pants_on := false
 				for mi in sk.skeleton.get_children():
 					if mi is MeshInstance3D and String(mi.name).begins_with("Pants_") and mi.visible:
 						pants_on = true
-				check(pants_on, "alaosa pysyy päällä")
+				check(pants_on, "housut vielä jalassa")
 				step = 3
 		3:
 			var s: Node = _strip()
-			if s._i >= 5:
-				check(s._prop_t >= S.FLY_T and s._prop.global_position.distance_to(s.land_pos) < 0.05, "yläosa lensi yleisöön")
+			if s._i > _mi("Yläosan heitto"):
+				check(s._landed.size() == 1 and s._landed[0].global_position.distance_to(s.land_pos) < 0.05, "yläosa lensi yleisöön")
 				step = 4
 		4:
 			var s: Node = _strip()
-			if s != null and s._phase == "move" and s._i == 5 and s._pt > 1.5:
-				shot("sinikka_5_shimmy")
+			if _at(s, "Tuulimylly", 1.5):
+				shot("sinikka_6_tuulimylly")
+			if _at(s, "Kiipeäminen", 2.8):
+				if shot("sinikka_7_kiipeaminen"):
+					check(s.dancer.global_position.y > s.pole_base.y + 0.6, "kiipeäminen nostaa tanssijan tangossa")
+			if _at(s, "Housut alas", 1.2):
+				shot("sinikka_9_housut")
+			if _at(s, "Housujen heitto", 1.2):
+				if shot("sinikka_10_housuheitto"):
+					var sk: Node3D = h.sinikka
+					check(not sk.pants_mi.visible and is_instance_valid(s._stringi) and s._stringi.visible and s._prop != null,
+						"housut pois: stringi näkyy, housut kädessä")
+					check(sk.has_meta("stringi_iho") and sk.body_mi.mesh != sk.get_meta("stringi_iho"), "iho painettu stringin alla")
+			if _at(s, "Shimmy", 1.5):
+				if shot("sinikka_11_shimmy"):
+					check(s._landed.size() == 2, "housut lensivät yleisöön")
 			if s != null and s._phase == "end":
-				shot("sinikka_6_loppu")
+				shot("sinikka_12_loppu")
 			if main.activity == "":
 				var sk: Node3D = h.sinikka
-				check(sk.top_mi.visible, "show loppui: yläosa takaisin")
+				check(sk.top_mi.visible and sk.pants_mi.visible, "show loppui: yläosa ja housut takaisin")
+				check(not sk.has_meta("stringi_iho") and sk.skeleton.get_node_or_null("Stringi") == null, "stringi pois, iho ennallaan")
 				check(sk.position.distance_to(Vector3(-1.0, Hb.FLOOR_H, -11.1)) < 0.05, "Sinikka takaisin tiskillä")
 				var zero := true
 				for b: String in S.BONES:
@@ -143,8 +185,16 @@ func _process(_d: float) -> bool:
 				s._mark = 0.5
 				s.press()
 				check(s._phase == "move" and s.tips > before, "liike %d osuu: setelit %d €" % [s._i, roundi(s.tips)])
-			if s._phase == "move" and s._i == 4 and s._pt > 1.2:
-				shot("pelaaja_4_pyoritys")
+			if _at(s, "Yläosan heitto", 1.2):
+				shot("pelaaja_5_pyoritys")
+			if _at(s, "Kiipeäminen", 2.8):
+				shot("pelaaja_7_kiipeaminen")
+			if _at(s, "Housujen heitto", 0.8):
+				if shot("pelaaja_10_housuheitto"):
+					check(is_instance_valid(s._stringi) and s._stringi.visible, "pelaajalla stringi housujen alla")
+			if s._phase == "move" and s._i == 2 and not shots.has("setelit"):
+				shots["setelit"] = true
+				check(s._bills.size() > 0, "setelit lentävät lavalle (%d)" % s._bills.size())
 		8:
 			check(main.activity == "" and main.baari._tokens > tokens0, "esitys loppuun, setelit pelimerkkeihin (%d -> %d €)" % [tokens0, main.baari._tokens])
 			check(main.player.crawl == null and main.player.body().top_mi == null or main.player.body().top_mi.visible, "oma animointi ja yläosa palasivat")
@@ -165,7 +215,10 @@ func _process(_d: float) -> bool:
 				s._mark = 0.0
 				s.press()
 				misses += 1
-				check(s._phase == "slip", "ohi: horjahdus %d" % misses)
+				if misses < 3:
+					check(s._phase == "slip", "ohi: ote lipsuu %d" % misses)
+				else:
+					check(s._phase == "fall", "kolmas ohi: tanssija kaatuu lavalle")
 		11:
 			print("Stripteasetesti valmis, virheitä: %d" % fails)
 			quit(1 if fails > 0 else 0)

@@ -385,6 +385,12 @@ var roof_nodes: Array[Node3D] = []
 var _screen: Label3D
 var _disco_ball: MeshInstance3D
 var _disco_lights: Array[OmniLight3D] = []
+var _stage_lights: Array[OmniLight3D] = []
+var stage_show := false  # esitys lavalla (striptease.gd): värivalot sykkivät
+## Lavan tanko ja mikrofoniteline (a, b); tangon säde.
+const STAGE_POLE := Vector2(0.85, 10.75)
+const STAGE_MIC := Vector2(2.3, 11.7)
+const POLE_R := 0.025
 var _in_light: OmniLight3D
 var _jukebox: AudioStreamPlayer3D
 var disco_on := 0.0  # sekuntia, kunnes disko sammuu (jukeboksi tai karaoke)
@@ -545,6 +551,11 @@ func _process(delta: float) -> void:
 	var on := disco_on > 0.0
 	if _disco_ball != null:
 		_disco_ball.rotation.y += delta * 1.2
+	for k in _stage_lights.size():
+		var sl := _stage_lights[k]
+		sl.visible = stage_show
+		if stage_show:
+			sl.light_energy = 0.8 + 0.7 * maxf(sin(_t * 2.2 + k * 2.1), 0.0)
 	for k in _disco_lights.size():
 		var l := _disco_lights[k]
 		l.visible = on
@@ -813,6 +824,20 @@ func _build_pocket() -> void:
 	_box(Vector3(-4.0, 0.3, 15.78), Vector3(1.0, 0.6, 0.04), TRIM, false)  # järven oven sisäpuoli (matala seinä)
 	for a: float in [-9.0, 1.0]:
 		_box(Vector3(a, 0.62, 15.94), Vector3(1.6, 0.06, 0.12), Color(0.9, 0.88, 0.8), false)  # ikkunalaudat
+	# Tumma katto (Titty Twisterin valoraiteen tapaan): taso katsoo alas, joten se näkyy vain alhaalta (lavan kamera) eikä
+	# peitä salin yläkameraa; ei varjoa.
+	var ceil := MeshInstance3D.new()
+	var cm := PlaneMesh.new()
+	cm.size = Vector2(14.0, 7.0)
+	ceil.mesh = cm
+	var ceil_mat := StandardMaterial3D.new()
+	ceil_mat.albedo_color = Color(0.08, 0.06, 0.08)
+	ceil_mat.roughness = 0.9
+	ceil.material_override = ceil_mat
+	ceil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ceil.position = P(-4.0, 3.0, 12.5)
+	ceil.rotation.x = PI
+	pocket.add_child(ceil)
 	_interior()
 	_in_light.visible = true
 	var mi := MeshInstance3D.new()
@@ -858,12 +883,71 @@ func _interior() -> void:
 	var menu := B.sign_plate(_root, "BAARI\nolut · lonkero · siideri\nkahvi ja pulla · burgeri", Color(0.12, 0.1, 0.1),
 		Color(0.95, 0.9, 0.6), 0.22, 30, TRIM)
 	menu.position = P(-3.75, 2.75, 9.18)
-	# Lava (karaoke) itäpäässä tien puoleisella seinällä: korotettu lattia, kaiuttimet, mikrofoni ja ruutu.
-	_box(Vector3(1.5, f + 0.15, 10.7), Vector3(2.8, 0.3, 3.0), Color(0.3, 0.2, 0.35))
+	# Lava (karaoke ja striptease) itäpäässä tien puoleisella seinällä: korotettu lattia, kaiuttimet, mikrofoni ja ruutu.
+	# Normipäivä-Vaalan Titty Twisterin mallilla: kiiltävä musta pinta, valonauha etureunassa, tanko lattiasta kattoon,
+	# verhot takaseinällä, neonputket päätyseinällä, kyltit ja värivalot tangon ympärillä (_stage_show).
+	_box(Vector3(1.5, f + 0.15, 10.7), Vector3(2.8, 0.3, 3.0), Color(0.06, 0.04, 0.06))
+	var top := MeshInstance3D.new()
+	top.mesh = B.boxm(Vector3(2.8, 0.01, 3.0))
+	var tm := StandardMaterial3D.new()
+	tm.albedo_color = Color(0.06, 0.04, 0.06)
+	tm.roughness = 0.08
+	tm.metallic_specular = 1.0
+	top.material_override = tm
+	top.position = P(1.5, f + 0.305, 10.7)
+	_root.add_child(top)
+	for k in 7:  # valonauha lavan etureunassa
+		var bulb := MeshInstance3D.new()
+		bulb.mesh = B.sphere(0.035, 8)
+		bulb.material_override = B.unshaded(Color(1.0, 0.85, 0.4))
+		bulb.position = P(0.3 + k * 0.4, f + 0.2, 12.21)
+		_root.add_child(bulb)
 	for sa: float in [0.1, 2.9]:
 		_box(Vector3(sa, f + 0.75, 9.7), Vector3(0.45, 0.9, 0.4), Color(0.08, 0.08, 0.09))
-	_box(Vector3(1.5, f + 0.7, 11.6), Vector3(0.03, 0.8, 0.03), Color(0.3, 0.3, 0.32), false)
-	_box(Vector3(1.5, f + 1.12, 11.6), Vector3(0.05, 0.12, 0.05), Color(0.15, 0.15, 0.16), false)
+	_box(Vector3(STAGE_MIC.x, f + 0.7, STAGE_MIC.y), Vector3(0.03, 0.8, 0.03), Color(0.3, 0.3, 0.32), false)
+	_box(Vector3(STAGE_MIC.x, f + 1.12, STAGE_MIC.y), Vector3(0.05, 0.12, 0.05), Color(0.15, 0.15, 0.16), false)
+	var pm := StandardMaterial3D.new()
+	pm.albedo_color = Color(0.9, 0.9, 0.93)
+	pm.metallic = 1.0
+	pm.roughness = 0.12
+	var pole_h := 3.0 - (f + 0.3)
+	var pole := MeshInstance3D.new()
+	pole.mesh = B.cyl(POLE_R, POLE_R, pole_h, 14)
+	pole.material_override = pm
+	pole.position = P(STAGE_POLE.x, f + 0.3 + pole_h * 0.5, STAGE_POLE.y)
+	_root.add_child(pole)
+	for y: float in [f + 0.31, 2.98]:
+		var flange := MeshInstance3D.new()
+		flange.mesh = B.cyl(0.08, 0.08, 0.03, 16)
+		flange.material_override = pm
+		flange.position = P(STAGE_POLE.x, y, STAGE_POLE.y)
+		_root.add_child(flange)
+	var curtain := Color(0.45, 0.02, 0.1)
+	for ca: float in [0.25, 2.75]:  # verhot takaseinällä ruudun molemmin puolin
+		_box(Vector3(ca, f + 0.3 + 1.25, 9.27), Vector3(0.3, 2.5, 0.06), curtain, false)
+	_box(Vector3(1.5, 2.85, 9.27), Vector3(2.8, 0.25, 0.07), curtain, false)
+	for i in 3:  # neonputket päätyseinällä lavan yllä
+		var neon := MeshInstance3D.new()
+		neon.mesh = B.boxm(Vector3(0.05, 0.05, 2.2))
+		neon.material_override = B.unshaded([Color(1.0, 0.2, 0.6), Color(0.3, 0.6, 1.0), Color(1.0, 0.2, 0.6)][i])
+		neon.position = P(2.77, 2.45 - i * 0.16, 10.7 + i * 0.1)
+		_root.add_child(neon)
+	var show_sign := B.sign_plate(_root, "SHOW 22.00", Color(0.08, 0.02, 0.06), Color(1.0, 0.3, 0.55), 0.2, 40, Color(1.0, 0.3, 0.55))
+	show_sign.position = P(2.77, 1.75, 11.3)
+	show_sign.rotation.y = -PI * 0.5
+	var rules := B.sign_plate(_root, "EI KOSKETA ESIINTYJÄÄ", Color(0.97, 0.95, 0.9), Color(0.6, 0.05, 0.1), 0.1, 22)
+	rules.position = P(2.77, 1.35, 11.3)
+	rules.rotation.y = -PI * 0.5
+	for i in 3:  # värivalot tangon ympärillä: syttyvät esityksen ajaksi (_stage_show)
+		var l := OmniLight3D.new()
+		l.light_color = [Color(1.0, 0.15, 0.4), Color(0.6, 0.2, 1.0), Color(1.0, 0.3, 0.2)][i]
+		l.omni_range = 4.0
+		l.light_energy = 0.0
+		l.shadow_enabled = false
+		l.position = P(STAGE_POLE.x - 0.9 + i * 0.9, 2.6, 12.0)
+		l.visible = false
+		_root.add_child(l)
+		_stage_lights.append(l)
 	_box(Vector3(1.5, 2.0, 9.23), Vector3(2.2, 1.25, 0.06), Color(0.04, 0.04, 0.06), false)  # seinän (b 9,0…9,2) edessä
 	_screen = Label3D.new()
 	_screen.text = "KARAOKE\nE: laula"

@@ -46,7 +46,7 @@ const FRUITS := ["Kirsikka", "Sitruuna", "Luumu", "Kello", "Seiska"]
 var game: Node3D
 var mode := ""  # tiski | karaoke | jukeboksi | pajatso | hedelma | pokeri | tanssi | esitys | show
 var _strip: Node  # striptease.gd käynnissä (esitys tai show)
-const STAGE := Vector2(0.95, 10.7)  # tanssijan paikka lavalla (a, b): mikrofonitelineen vasemmalla puolella
+const STAGE := Vector2(1.15, 11.35)  # tanssijan aloituspaikka lavalla (a, b): tangon edessä (happybeach.gd STAGE_POLE)
 var _ui: CanvasLayer
 var _box: VBoxContainer
 var _status: Label
@@ -228,16 +228,20 @@ func _launch_strip() -> void:
 			s.body = game.player
 			s.dancer = game.player.body()
 			s.drunk = game.player.drunk()
-			s.top_color = Color(0.2, 0.5, 0.85)
 		else:
 			h.place_sinikka(false)
 			var sk: Node3D = h.sinikka
 			sk.position = Vector3(STAGE.x, h.FLOOR_H + 0.3, -STAGE.y)
 			sk.rotation.y = 0.0
 			s.dancer = sk
-			s.top_color = Looks.SINIKKA.get("shirt", Color(0.9, 0.1, 0.15))
-		s.cam_pos = h.world_at(STAGE.x + 0.15, 15.3) + Vector3(0, 1.45, 0)
-		s.land_pos = h.world_at(STAGE.x + 0.4, 13.4) + Vector3(0, 0.03, 0)
+			s.stringi_color = Looks.SINIKKA.get("shirt", Color(0.82, 0.02, 0.1))
+		var pa: Vector2 = h.STAGE_POLE
+		s.pole_base = h.world_at(pa.x, pa.y) + Vector3(0, 0.3, 0)
+		s.pole_h = 3.0 - (h.FLOOR_H + 0.3)
+		var fw: Vector3 = h.world_at(pa.x, pa.y + 1.0) - h.world_at(pa.x, pa.y)
+		s.face = Vector3(fw.x, 0, fw.z).normalized()
+		s.land_pos = h.world_at(pa.x + 0.5, 13.4) + Vector3(0, 0.03, 0)
+		s.title = "HAPPY BEACH · LAVA" if mode == "esitys" else "HAPPY BEACH · SINIKAN SHOW"
 		h.play_music(load(SONG_PATH) as AudioStream)
 		h.disco_on = 1.0e6
 		h.set_screen("LAVALLA
