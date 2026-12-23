@@ -53,7 +53,7 @@ func _process(delta: float) -> bool:
 		0:
 			if clock > 2.0:
 				main.sun.t_utc = main.sun._local_to_utc(2026, 7, 7, 14, 0)
-				mj.save_path = "user://majavapallo_testi.cfg"
+				mj.save_path = "user://majavapallo_testi_%d.cfg" % OS.get_process_id()
 				mj.debug = true
 				mj.ai_skill = 0.95  # humalasta riippumatta: testi mittaa asettumista, ei arpaonnea
 				mj.record = 0
@@ -233,7 +233,7 @@ func _process(delta: float) -> bool:
 					if main.crew_modes[j] == "ai" and main.crew[j].brain is AiS:
 						back += 1
 				check(back == 3, "tietokoneen hahmot palasivat omiin puuhiinsa")
-				DirAccess.remove_absolute(ProjectSettings.globalize_path("user://majavapallo_testi.cfg"))
+				DirAccess.remove_absolute(ProjectSettings.globalize_path("user://majavapallo_testi_%d.cfg" % OS.get_process_id()))
 				print("vikoja %d" % fails)
 				quit(1 if fails > 0 else 0)
 				return false

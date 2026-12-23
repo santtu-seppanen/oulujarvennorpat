@@ -79,7 +79,7 @@ func _process(delta: float) -> bool:
 			if clock > 2.0:
 				tn = main.frisbee if kind == "frisbee" else main.heittely
 				main.sun.t_utc = main.sun._local_to_utc(2026, 7, 7, 14, 0)
-				tn.save_path = "user://%s_testi.cfg" % kind
+				tn.save_path = "user://%s_testi_%d.cfg" % [kind, OS.get_process_id()]  # oma tiedosto: rinnakkaiset ajot eivät sotke
 				tn.record = 0
 				p.global_position = tn._spot_pos(-1) + Vector3.UP * 0.1
 				p.velocity = Vector3.ZERO

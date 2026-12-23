@@ -75,9 +75,10 @@ func _process(delta: float) -> bool:
 				p.brain = Push.new()
 				next()
 		1:
-			if t > 2.5:
+			# Oviaukossa voi seistä tietokoneen hahmo (Jukka kahvinkeitossa): annetaan aikaa kiertää.
+			if (t > 2.5 and Mokki.room_at(p.global_position) == "keittio") or t > 8.0:
 				p.brain = null
-				check(Mokki.room_at(p.global_position) == "keittio", "kävellen ovesta keittiöön (%s)" % Mokki.room_at(p.global_position))
+				check(Mokki.room_at(p.global_position) == "keittio", "kävellen ovesta keittiöön (%s, %.1f s)" % [Mokki.room_at(p.global_position), t])
 				# Saunan ovesta suoraan löylyhuoneeseen.
 				_put(p, "sauna_ovi", "loylyhuone")
 				p.brain = Push.new()
@@ -267,6 +268,7 @@ func _process(delta: float) -> bool:
 				print("viinan jälkeen %.2f ‰, asento %s" % [p.promille, p.pose])
 				check(p.promille >= p.DRUNK_MAX and p.pose != "Sammunut", "tolkuttomassa humalassa vielä pystyssä")
 				start_pos = p.global_position
+				p.rotation.y += PI  # takaisin tultua suuntaa: edellinen (horjuva) kävely saattoi päättyä seinään
 				Input.action_press("forward")
 				next()
 		18:

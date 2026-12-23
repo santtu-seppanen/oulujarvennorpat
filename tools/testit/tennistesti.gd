@@ -49,7 +49,7 @@ func _process(delta: float) -> bool:
 		0:
 			if clock > 2.0:
 				main.sun.t_utc = main.sun._local_to_utc(2026, 7, 7, 14, 0)
-				tn.save_path = "user://rantatennis_testi.cfg"
+				tn.save_path = "user://rantatennis_testi_%d.cfg" % OS.get_process_id()
 				tn.record = 0
 				var c: Vector2 = T.fw(0.0, 0.0)
 				var g: float = load("res://scripts/terrain.gd").h(c.x, c.y)
@@ -164,7 +164,7 @@ func _process(delta: float) -> bool:
 					if main.crew_modes[j] == "ai" and main.crew[j].brain is AiS:
 						back += 1
 				check(back == 3, "tietokoneen hahmot palasivat omiin puuhiinsa")
-				DirAccess.remove_absolute(ProjectSettings.globalize_path("user://rantatennis_testi.cfg"))
+				DirAccess.remove_absolute(ProjectSettings.globalize_path("user://rantatennis_testi_%d.cfg" % OS.get_process_id()))
 				print("vikoja %d" % fails)
 				return true
 	if clock > 400.0:

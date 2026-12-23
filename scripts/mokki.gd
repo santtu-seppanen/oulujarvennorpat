@@ -1780,7 +1780,7 @@ func _waypoints() -> void:
 	points = {
 		"piha": y.call(-6.9, 1.5, DY), "portaat_ala": y.call(-6.0, -2.0, DY), "poyta": y.call(-4.9, -1.05, DY),
 		"poyta_etu": y.call(-4.9, 1.5, DY), "katos": y.call(-2.45, -2.6, DY),
-		"grilli_ovi": y.call(-6.7, -1.4, DY), "grilli": y.call(-8.6, -1.8, DY), "etuterassi": y.call(-2.2, 3.6, DY), "kulku": y.call(-2.65, 1.4, DY),
+		"grilli_ovi": y.call(-6.95, -1.7, DY), "grilli": y.call(-8.6, -1.8, DY), "etuterassi": y.call(-2.2, 3.6, DY), "kulku": y.call(-2.65, 1.4, DY),
 		"kuisti": y.call(0.0, 2.2, DY), "kaide": y.call(0.6, 3.8, DY),
 		"keittio_ovi": y.call(-2.55, 0.4, DY), "keittio": y.call(-1.15, 0.4, DY),
 		"keittio_kaytava": y.call(-0.85, KITCHEN_V0 + 1.3, DY), "hella": cook_spot,
