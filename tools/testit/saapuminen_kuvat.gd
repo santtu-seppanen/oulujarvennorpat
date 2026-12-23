@@ -1,5 +1,6 @@
 extends SceneTree
-## Saapumiskohtauksen kuvakaappaukset (kiinteä aika 30 ruutua/s): godot --path . -s tools/testit/saapuminen_kuvat.gd -- <kansio>
+## Saapumiskohtauksen kuvakaappaukset (kiinteä aika 30 ruutua/s): godot --path . --fixed-fps 30 -s tools/testit/saapuminen_kuvat.gd -- <kansio>
+## --fixed-fps on tarpeen: kohtaus askelletaan 1/30 s, mutta auto ajaa fysiikalla, joten hidas ruutu jättää auton tielle.
 ## Kohtaus ajetaan manuaalitilassa kuten trailerissa; kuva 1,5 s välein ja lopuksi tarkistus, että pelin hahmot palaavat.
 
 var main: Node3D

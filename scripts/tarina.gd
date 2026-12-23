@@ -354,14 +354,14 @@ func _advance_day() -> void:
 	if _intro_day != day:
 		_intro_day = day
 		var weekday: String = DAY_NAMES[lt.weekday]
-		game.toast("%s – %s. %s" % [weekday, DAYS[day].title, DAYS[day].intro], 9.0)
+		game.toast("%s – %s. %s" % [weekday, DAYS[day].title, DAYS[day].intro], 9.0, true)
 
 
 ## Ennätystavoite (Spartan pinkiponki, amerikanpallo) jäi rikkomatta: 10 mainepistettä per tavoite.
 func _record_penalties(d: int) -> void:
 	for t: Dictionary in tasks_for(d):
 		if t.has("record") and not done[d].has(t.id):
-			game.lose_maine(RECORD_LOSS, "Ennätystavoite jäi rikkomatta (%s)" % RECORD_NAME[t.record].split(" (")[0].split(":")[0])
+			game.lose_maine(RECORD_LOSS, "Ennätystavoite jäi rikkomatta (%s)" % RECORD_NAME[t.record].split(" (")[0].split(":")[0], true)
 
 
 func _day_summary(d: int) -> void:
@@ -373,7 +373,7 @@ func _day_summary(d: int) -> void:
 		t += " Täydellinen päivä!"
 	elif n * 2 < total:
 		t += " Paljon jäi tekemättä – huomenna uusi yritys."
-	game.toast(t, 6.0)
+	game.toast(t, 6.0, true)
 
 
 func _finish() -> void:

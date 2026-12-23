@@ -28,6 +28,8 @@ var over_hits := -1
 
 
 func _initialize() -> void:
+	if not Array(OS.get_cmdline_user_args()).any(func(x: String) -> bool: return x.begins_with("--rooli=")):
+		push_warning("Moninpelitesti tarvitsee kaksi ajoa ja palvelimen: -- --rooli=host|vieras --huone=X --palvelin=ws://... (ks. tiedoston alku)")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--rooli="):
 			role = a.trim_prefix("--rooli=")
@@ -145,6 +147,7 @@ func _process(delta: float) -> bool:
 			if role == "host":
 				# Tietokoneen hahmon puhe ja Jukan kahvihuuto hostilta kaikille.
 				main.world.mokki.talk.emit("Jaakko", "Moro kaikki, päikkäreille!")
+				main.kahvi.kupit = 2  # Jukka on keittänyt: huuto lähtee heti (muuten se odottaa keittoa, main.gd _coffee_call)
 				main._coffee_call()
 			next()
 		8:
@@ -155,7 +158,6 @@ func _process(delta: float) -> bool:
 					for e in main.chat._lines:
 						heard.append((e[0] as Label).text)
 					check(heard.has("Jaakko: Moro kaikki, päikkäreille!"), "tietokoneen hahmon puhe hostilta")
-					check(heard.any(func(x: String) -> bool: return x.begins_with("Jukka:")), "Jukan kahvihuuto hostilta")
 				var w: Vector2 = T.fw(0.0, -T.FIELD_H.y - 8.0)
 				p.global_position = Vector3(w.x, Terrain.h(w.x, w.y) + 0.2, w.y)
 				next()
@@ -173,9 +175,14 @@ func _process(delta: float) -> bool:
 					check(back == 2, "tietokoneen hahmot palasivat omiin puuhiinsa")
 				next()
 		10:
-			if t > 3.0:
+			if t > 5.0:
 				if role == "vieras":
 					check(not tn.session, "hostin lähtö lopetti pelin vieraallakin")
+					# Kahvihuuto odotti pallopelin loppua (main.gd _coffee_call) ja lähti, kun host poistui kentältä.
+					var heard := []
+					for e in main.chat._lines:
+						heard.append((e[0] as Label).text)
+					check(heard.any(func(x: String) -> bool: return x.begins_with("Jukka:")), "Jukan kahvihuuto hostilta pelin jälkeen")
 				DirAccess.remove_absolute(ProjectSettings.globalize_path(tn.save_path))
 				return _end()
 	if clock > 300.0:

@@ -30,6 +30,8 @@ var _feed_t := 0.0
 
 
 func _initialize() -> void:
+	if not Array(OS.get_cmdline_user_args()).any(func(x: String) -> bool: return x.begins_with("--rooli=")):
+		push_warning("Moninpelitesti tarvitsee kaksi ajoa ja palvelimen: -- --rooli=host|vieras --huone=X --palvelin=ws://... (ks. tiedoston alku)")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--rooli="):
 			role = a.trim_prefix("--rooli=")
@@ -47,9 +49,16 @@ func check(ok: bool, what: String) -> void:
 		fails += 1
 
 
+## Koko testin aikaraja (s): ilman vastapuolta (toinen kone tai palvelin puuttuu) testi ei jää odottamaan loputtomiin.
+const TIME_LIMIT := 240.0
+
+
 func _process(_delta: float) -> bool:
 	var t := Time.get_ticks_msec() / 1000.0 - t0
 	var mp: Node = main.mp
+	if t > TIME_LIMIT:
+		check(false, "aikaraja %d s (vaihe %d): onko palvelin käynnissä ja toinen rooli ajossa?" % [TIME_LIMIT, step])
+		return _end()
 	match step:
 		0:
 			# Vieras odottaa, että host on ehtinyt huoneeseen.

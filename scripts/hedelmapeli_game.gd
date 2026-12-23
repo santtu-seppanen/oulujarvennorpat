@@ -32,6 +32,7 @@ const LINES := ["Vanha kunnon hedelmäpeli. Kolme RAYta ja Päivi saa uuden kahv
 
 var money := 10.0
 var drunk := 0.0
+var _quit_after := false  # F / Esc painettu kesken kierroksen
 
 var _root: Control
 var _info: Label
@@ -138,9 +139,16 @@ func _process(delta: float) -> void:
 		if _coins.is_empty() or _closing_t > 8.0:
 			_close_now()
 		return
+	# F / Esc kesken kierroksen: lopetus muistetaan ja tehdään, kun kierros on ratkennut.
 	if Input.is_action_just_pressed("mount") or Input.is_key_pressed(KEY_ESCAPE):
 		if _phase == "spin":
+			if not _quit_after:
+				_quit_after = true
+				comment.emit("Lopetetaan, kun kierros on ratkennut…")
+		else:
+			_finish()
 			return
+	elif _quit_after and not (_phase == "spin"):
 		_finish()
 		return
 	match _phase:

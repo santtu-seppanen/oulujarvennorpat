@@ -452,6 +452,15 @@ Data tehdään uudelleen komennolla `tools/kartta/bake.py` (ks. [tools/kartta/LU
 | `tools/testit/mokkitesti.gd`, `mokki_kuvat.gd` | mökin testi (`--headless --fixed-fps 60`) ja kuvakaappaukset valokuvien kuvakulmista |
 | `tools/testit/porrastesti.gd` | kaikki mökin portaat ylös ja alas kävellen ilman hyppyä (`--headless --fixed-fps 60`) |
 
+## Testien ajo
+
+`tools/testit/kaikki.sh` ajaa kaikki toiminnalliset testit (headless) aikarajalla, kolme kerrallaan, ja tiivistää
+tulokset (vika = poistumiskoodi, `VIKA`-rivi tai `SCRIPT ERROR`; lokit `/tmp/norpat_testit`). `--lapipeli` lisää
+läpipelin kaikilla hahmoilla ja tavoilla (`lapipeli.gd`: voitto, laiska, haviö), `--moninpeli` käynnistää paikallisen
+välityspalvelimen ja ajaa moninpelitestit kahdella roolilla (moninpelitesteillä on oma aikaraja, eivätkä ne jää odottamaan
+ilman palvelinta). Kuvatestit (`*_kuvat.gd`) ajetaan erikseen ilman `--headless`; saapumiskohtaus `--fixed-fps 30`:llä.
+Rinnakkaisajossa ajoitukseen sidotut tarkistukset (oodin pihvit, alamökin hella) voivat joskus epäonnistua kuormasta.
+
 ## Tekijänoikeudet
 
 - Korkeusmalli, maastotietokanta ja laserkeilausaineisto © Maanmittauslaitos (CC BY 4.0)

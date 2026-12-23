@@ -335,6 +335,7 @@ func _slot(x: float, v_foot: float, y: float, length: float, hd := 1.0) -> void:
 	z.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	z.modulate = Color(1, 1, 1, 0.9)
 	z.outline_size = 12
+	z.visibility_range_begin = 0.9  # ei kameran edessä jättikirjaimena (kamera kulkee nukkujien yli)
 	z.set_meta("base", _p(x + 0.1, v_foot - hd * (length - 0.3), y + 0.5))
 	z.set_meta("phase", _zzz.size() * 1.3)
 	add_child(z)
@@ -364,9 +365,10 @@ func _duvet(xc: float, width: float, v_head: float, v_foot: float, col: Color, y
 	fc.height = width + 0.05
 	fold.mesh = fc
 	fold.material_override = B.mat(Color(0.95, 0.95, 0.97))
-	fold.transform = Transform3D(Basis(Vector3.UP * 0.6, Vector3.RIGHT, Vector3.BACK).orthonormalized().scaled(Vector3.ONE),
-		mid + Vector3(0, 0.12, hd * cover * 0.5))
+	# Taite peiton yläreunassa rinnan kohdalla, peiton pinnan tasolla ja vähän sisempänä (kapselin pää kapenee): aiemmin
+	# se leijui 12 cm peiton yllä kuin pötkötyyny.
 	fold.basis = Basis(Vector3.BACK, PI * 0.5).scaled(Vector3(1.0, 1.0, 0.6))
+	fold.position = mid + Vector3(0, cap.radius * 0.3 * 0.6, hd * (cover * 0.5 - 0.06))
 	add_child(fold)
 
 

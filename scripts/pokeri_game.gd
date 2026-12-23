@@ -21,14 +21,16 @@ const JOKER := 52  # kortti 52 = jokeri (villi)
 const HANDS := [["Viitoset", 50], ["Värisuora", 50], ["Neloset", 25], ["Täyskäsi", 10], ["Väri", 6], ["Suora", 4],
 	["Kolmoset", 2], ["Kaksi paria", 1]]
 const MAIN_WIN := 50  # päävoitto (€ per panos-euro): tuplata saa korkeintaan puolet tästä
+## Yleiset vinkit (käsi ei vielä jaettu tai kierros päättyi). Kädestä riippuvat vinkit: _hint.
 const LINES := ["Coinline Casino. Kaksi paria on pienin voittava käsi, ja jokeri on villi.",
-	"Jokeri ja pari on jo kolmoset. Pidä jokeri aina.",
+	"Jokeri on villi: se käy minä tahansa korttina.",
 	"Neljä samaa ja jokeri on viitoset: päävoitto."]
 const CARD_W := 150.0
 const CARD_H := 210.0
 
 var money := 10.0
 var drunk := 0.0
+var _quit_after := false  # F / Esc painettu kesken kierroksen
 
 var _root: Control
 var _info: Label
@@ -212,7 +214,27 @@ func _deal() -> void:
 	var idx := evaluate(_hand)
 	if idx >= 0:
 		comment.emit("Valmis käsi: %s. Pidä kaikki ja vaihda (E)." % HANDS[idx][0])
+	else:
+		comment.emit(hint(_hand))
 
+
+## Vinkki jaetusta kädestä (ei valmista voittokättä): jokeri, pari tai korkeat kortit.
+static func hint(hand: Array) -> String:
+	var jokers := 0
+	var counts := {}
+	for c: int in hand:
+		if is_joker(c):
+			jokers += 1
+		else:
+			counts[c % 13] = counts.get(c % 13, 0) + 1
+	var pair := counts.values().any(func(n: int) -> bool: return n >= 2)
+	if jokers > 0 and pair:
+		return "Jokeri ja pari on jo kolmoset. Pidä ne."
+	if jokers > 0:
+		return "Jokeri kädessä: pidä se aina."
+	if pair:
+		return "Pari kädessä: pidä pari, niin kolmoset tai kaksi paria on lähellä."
+	return "Ei paria. Pidä korkeat kortit tai neljä samaa maata."
 
 func _draw_cards() -> void:
 	for i in 5:
@@ -465,9 +487,16 @@ func _process(delta: float) -> void:
 			_close_now()
 		_keys.set_text("")
 		return
+	# F / Esc kesken kierroksen: lopetus muistetaan ja tehdään, kun kierros on ratkennut.
 	if Input.is_action_just_pressed("mount") or Input.is_key_pressed(KEY_ESCAPE):
 		if _phase == "tupla" or _phase == "draw":
+			if not _quit_after:
+				_quit_after = true
+				comment.emit("Lopetetaan, kun kierros on ratkennut…")
+		else:
+			_finish()
 			return
+	elif _quit_after and not (_phase == "tupla" or _phase == "draw"):
 		_finish()
 		return
 	match _phase:

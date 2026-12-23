@@ -139,6 +139,8 @@ var _nap_day := -1  # päivä, jolloin klo 16 päikkärikutsu on jo tullut
 var _coffee_day := -1  # päivä, jolloin Jukka on jo huutanut kahville
 var _toast: Label
 var _toast_t := 0.0
+var _toast_queue: Array = []  # [teksti, kesto]: jonotetut ilmoitukset (toast(..., true)) näytetään peräkkäin
+var _toast_queued := false  # näkyvä ilmoitus on jonosta: tavallinen ilmoitus ei katkaise sitä
 var _was_fps := false
 var _drunk_label: Label
 var _drunk_fx: ColorRect
@@ -938,9 +940,9 @@ func end_activity(why := "") -> void:
 
 
 ## Mainepisteiden menetys (0 = peli hävitty, ks. loppu.gd).
-func lose_maine(n: int, why: String) -> void:
+func lose_maine(n: int, why: String, queue := false) -> void:
 	maine = maxi(0, maine - n)
-	toast("%s: mainepisteet -%d (nyt %d/100)" % [why, n, maine], 4.0)
+	toast("%s: mainepisteet -%d (nyt %d/100)" % [why, n, maine], 4.0, queue)
 	tarina._dirty = true
 
 
@@ -978,10 +980,17 @@ func _undress_ai(b: CharacterBody3D) -> void:
 	if b.dressed and b.brain != null:
 		b.brain.change_clothes(false)
 
-## Lyhyt ilmoitus ruudun alareunaan.
-func toast(text: String, secs := 3.0) -> void:
+## Ilmoitus ruudun alareunaan. queue = true: odottaa edellisen jonotetun ilmoituksen loppuun (päivän vaihtuminen:
+## rangaistukset, yhteenveto ja uuden päivän aloitus peräkkäin, eivät toistensa päälle). Tavallinen ilmoitus korvaa
+## näkyvän, paitsi jonotettua, jolloin se jonotetaan lyhyenä perään.
+func toast(text: String, secs := 3.0, queue := false) -> void:
+	if (queue or _toast_queued) and _toast_t > 0.5:
+		if queue or _toast_queue.size() < 6:
+			_toast_queue.append([text, secs, queue])
+		return
 	_toast.text = text
 	_toast_t = secs
+	_toast_queued = queue
 
 
 ## Mitä E tekee tässä kohdassa: {text, cb} (cb puuttuu, jos pelkkä vihje).
@@ -1774,3 +1783,8 @@ func _update_hud() -> void:
 	if _toast_t > 0.0:
 		_toast_t -= get_process_delta_time()
 		_toast.modulate.a = clampf(_toast_t, 0.0, 1.0)
+		if _toast_t <= 0.5 and not _toast_queue.is_empty():
+			var q: Array = _toast_queue.pop_front()
+			_toast_t = 0.0
+			_toast_queued = false
+			toast(q[0], q[1], q[2])

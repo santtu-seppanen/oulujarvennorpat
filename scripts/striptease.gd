@@ -339,7 +339,48 @@ func _process(delta: float) -> void:
 	_cam.global_transform = _cam_base
 	if _shake > 0.0:
 		_cam.global_position += _cam_base.basis * Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake * 0.04
+	_audience_look(delta)
 	_hud_c.queue_redraw()
+
+
+## Yleisö katsoo esitystä: seurue, baarimikko ja (pelaajan esityksessä) Sinikka kääntävät kaulan ja pään tanssijaan
+## päin (pystyakselin ympäri, enintään LOOK_MAX), pehmeästi; lopussa (finish) takaisin.
+const LOOK_MAX := 1.3
+var _look := {}  # katsoja -> nykyinen kulma
+
+
+func _watchers() -> Array:
+	var out: Array = []
+	if happy == null:
+		return out
+	out.append_array(happy._seurue)
+	if happy._bartender != null:
+		out.append(happy._bartender)
+	if happy.sinikka != null and happy.sinikka != dancer:
+		out.append(happy.sinikka)
+	return out
+
+
+func _audience_look(delta: float) -> void:
+	var target := dancer.global_position + Vector3.UP * 1.2
+	for w: Node3D in _watchers():
+		if not is_instance_valid(w):
+			continue
+		var d := w.to_local(target)  # hahmon avaruus: eteen -Z
+		var want := clampf(atan2(-d.x, -d.z), -LOOK_MAX, LOOK_MAX)
+		var cur: float = _look.get(w, 0.0)
+		cur = move_toward(cur, want, delta * 2.0)
+		_look[w] = cur
+		w.set_override("neck_01", Vector3.UP, cur * 0.45)
+		w.set_override("Head", Vector3.UP, cur * 0.55)
+
+
+func _audience_reset() -> void:
+	for w: Node3D in _look:
+		if is_instance_valid(w):
+			w.set_override("neck_01", Vector3.UP, 0.0)
+			w.set_override("Head", Vector3.UP, 0.0)
+	_look.clear()
 
 
 func _tell(t: String) -> void:
@@ -810,6 +851,7 @@ func finish(result: String) -> void:
 		body.crawl = null
 	if happy != null:
 		happy.stage_show = false
+		_audience_reset()
 	if is_instance_valid(_prop):
 		_prop.queue_free()
 	for n in _landed:

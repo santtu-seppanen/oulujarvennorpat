@@ -16,7 +16,7 @@ const BPM := 104.0
 const INTRO := 8  # iskuja ennen ensimmäistä riviä
 const OUTRO := 8
 const LINE := 8  # iskuja riviä kohden (2 tahtia)
-const GATHER_MAX := 45.0
+const GATHER_MAX := 45.0  # s reaaliaikaa tai pelikelloa (45 min), kumpi tulee ensin: kelaus ei venytä kokoontumista
 const MUSIC_DB := -4.0
 const MAINE_GAIN := 20  # laulamaan osallistuvan mainepisteet joka kerta
 const MAINE_LOSS := 10  # oodin ohittavan mökkiläisen mainepisteet
@@ -108,6 +108,9 @@ static func beats() -> int:
 	return INTRO + SONG.size() * 4 * LINE + OUTRO
 
 
+var _gather_utc := 0.0  # pelikello (sun.t_utc) kokoontumisen alussa
+
+
 func _host() -> bool:
 	return not game.mp.online() or game.mp.net.is_host()
 
@@ -124,7 +127,8 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	if state == "kokoontuu":
-		if _host() and (_t > GATHER_MAX or _all_there()):
+		var waited: float = (game.sun.t_utc - _gather_utc) / game.sun.TIME_SCALE  # pelikello reaalisekunteina
+		if _host() and (maxf(_t, waited) > GATHER_MAX or _all_there()):
 			_sing(true)
 		return
 	var beat := _t * BPM / 60.0
@@ -144,6 +148,7 @@ func _gather(send: bool) -> void:
 	_away = game.at_beach() or game.travelling()
 	_away_text = "Happy Beachillä" if game.at_beach() else "matkalla"
 	_t = 0.0
+	_gather_utc = game.sun.t_utc
 	_day = game.sun.local().day
 	if send:
 		game.mp.send({"t": "oodi", "a": "alku"})
@@ -226,13 +231,13 @@ func _settle_fame() -> void:
 	var sang: bool = not _away and ((game.crew_modes[j] == "ai" and j in _taken) or (game.crew_modes[j] != "ai" and _player_there()))
 	if _away:
 		game.maine = maxi(0, game.maine - MAINE_LOSS)
-		game.toast("Keskiyö %s: oodi Oulujärvelle jäi laulamatta, mainepisteet -%d (nyt %d/100)" % [_away_text, MAINE_LOSS, game.maine], 5.0)
+		game.toast("Keskiyö %s: oodi Oulujärvelle jäi laulamatta, mainepisteet -%d (nyt %d/100)" % [_away_text, MAINE_LOSS, game.maine], 5.0, true)
 	elif sang:
 		game.maine = mini(100, game.maine + MAINE_GAIN)
-		game.toast("Lauloit oodin Oulujärvelle: mainepisteet +%d (nyt %d/100)" % [MAINE_GAIN, game.maine], 5.0)
+		game.toast("Lauloit oodin Oulujärvelle: mainepisteet +%d (nyt %d/100)" % [MAINE_GAIN, game.maine], 5.0, true)
 	else:
 		game.maine = maxi(0, game.maine - MAINE_LOSS)
-		game.toast("Et ollut laulamassa oodia mökillä: mainepisteet -%d (nyt %d/100)" % [MAINE_LOSS, game.maine], 5.0)
+		game.toast("Et ollut laulamassa oodia mökillä: mainepisteet -%d (nyt %d/100)" % [MAINE_LOSS, game.maine], 5.0, true)
 	game.tarina._dirty = true
 
 

@@ -186,8 +186,10 @@ func _step_phase(delta: float) -> void:
 				_spawn_actors()
 				Sfx.play("door", -4.0)
 			if _shown and _pt > 1.8:
+				var k := 0
 				for a in _actors:
-					_walk_to(a, [_rear()], WALK)
+					_walk_to(a, [_rear_slot(k)], WALK)
+					k += 1
 				_go("takakontti")
 		"takakontti":
 			if _all_idle():
@@ -241,6 +243,17 @@ func _step_phase(delta: float) -> void:
 		"loppu":
 			if _pt > 1.4:
 				_end()
+
+
+## Kantajan k paikka takakontilla: kaksi vierekkäin luukun edessä ja kaksi heidän takanaan sivuun siirtyneinä
+## (aiemmin kaikki neljä kävelivät samaan pisteeseen ja menivät toistensa sisään).
+func _rear_slot(k: int) -> Vector3:
+	var car: CharacterBody3D = game.car
+	var b := car.global_transform.basis
+	var side := (-0.35 if k % 2 == 0 else 0.35) * (1.0 if k < 2 else 2.0)
+	var back := 0.0 if k < 2 else 0.75
+	var p: Vector3 = _rear() + b.x * side + b.z * back
+	return Vector3(p.x, Terrain.h(p.x, p.z), p.z)
 
 
 func _rear() -> Vector3:

@@ -28,9 +28,17 @@ func _initialize() -> void:
 	var w: String = Oodi.words(Oodi.VERSE[0])[0]
 	check(Puhe.has("marko", w), "oodin sana '%s' nauhoitettu" % w)
 	check(Puhe.key("marko", " a ") == Puhe.key("marko", "a"), "tiiviste ei välitä välilyönneistä")
-	var node: Node = Puhe.new()
-	root.add_child(node)
-	check(node.play("esimies", Tyo.CALLS[0][1]) and node.speaking(), "nauhoite soi (speaking)")
-	check(not node.play("santtu", "Ei nauhoitettu rivi"), "nauhoittamaton rivi ei soi")
+	# Soitto vasta ensimmäisessä ruudussa: _initialize-vaiheessa juuri ei ole vielä puussa (soitin ei voi soida).
+	_node = Puhe.new()
+	root.add_child(_node)
+
+
+var _node: Node
+
+
+func _process(_d: float) -> bool:
+	check(_node.play("esimies", (load("res://scripts/tyopuhelu.gd") as GDScript).CALLS[0][1]) and _node.speaking(), "nauhoite soi (speaking)")
+	check(not _node.play("santtu", "Ei nauhoitettu rivi"), "nauhoittamaton rivi ei soi")
 	print("--- %d virhettä" % fails)
 	quit(1 if fails > 0 else 0)
+	return true
