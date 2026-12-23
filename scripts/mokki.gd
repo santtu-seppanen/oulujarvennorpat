@@ -557,6 +557,7 @@ func _ready() -> void:
 	var cab := Part.new(self, CABIN_C, CABIN_LAKE)
 	_cabin(cab)
 	cab.finish(_mat)
+	roofs.append_array(cab.roof_meshes)
 	var shore := Part.new(self, Vector2.ZERO, Vector2(0, -1))
 	_shore(shore)
 	shore.finish(_mat)
@@ -1559,13 +1560,10 @@ func _cabin(pt: Part) -> void:
 	_log_wall_x(pt, hx - 0.2, hx, -hv + 0.2, hv - 0.2, fy, eave, WALL_UP)
 	_log_corners(pt, -hx + 0.1, hx - 0.1, -hv + 0.1, hv - 0.1, fy, eave, WALL_UP)
 	_window_v(pt, -0.65, 0.65, hv, 1.0, w0, w1, true)
-	# Ovi metsän puoleisessa päädyssä: valkoinen, ikkunallinen, karmit ja kahva.
-	pt.bx(dx0, dx1, -hv, -hv + 0.05, fy, fy + 2.0, Color(0.95, 0.95, 0.93, BOARD_U))
-	pt.bx(dx0 + 0.1, dx1 - 0.1, -hv - 0.04, -hv, fy + 1.4, fy + 1.85, Color(0.12, 0.14, 0.17, GLASS))
+	# Ovi metsän puoleisessa päädyssä: karmit ulkoa; ovilehti on auki sisäänpäin (paikkarit.gd, ylämökin sisätila).
 	for k in [[dx0 - 0.08, dx0], [dx1, dx1 + 0.08]]:
 		pt.bx(k[0], k[1], -hv - 0.05, -hv, fy, fy + 2.08, TRIM)
 	pt.bx(dx0 - 0.08, dx1 + 0.08, -hv - 0.05, -hv, fy + 2.0, fy + 2.08, TRIM)
-	pt.bx(dx1 - 0.13, dx1 - 0.05, -hv - 0.08, -hv - 0.04, fy + 0.95, fy + 1.0, Color(0.3, 0.3, 0.32, METAL))
 	# Harjakatto kohtisuoraan järveä kohti: harja v-suunnassa, lappeet itään ja länteen, päädyt järvelle ja
 	# metsään. Metsän puolella pidempi räystäs oven päälle.
 	var ridge := eave + hx * tan(pitch)
@@ -1574,6 +1572,8 @@ func _cabin(pt: Part) -> void:
 	var vb := hv + 0.5
 	var ey := eave - ov * tan(pitch)
 	var rc := Color(ROOF.r, ROOF.g, ROOF.b, SHINGLE)
+	# Katto omana meshinään: piiloutuu kameran tieltä, kun pelaaja on sisällä (update_roofs).
+	pt.roof()
 	for s: float in [-1.0, 1.0]:
 		var a := Part.p(s * (hx + ov), va, ey)
 		var b := Part.p(s * (hx + ov), vb, ey)
@@ -1587,7 +1587,8 @@ func _cabin(pt: Part) -> void:
 			pt.beam(Part.p(s * (hx + ov), vv, ey - 0.02), Part.p(0.0, vv, ridge - 0.02), 0.04, 0.22, TRIM)
 	for vv: float in [-hv, hv]:
 		pt.tri(Part.p(-hx, vv, eave), Part.p(hx, vv, eave), Part.p(0.0, vv, ridge - 0.04), Color(WALL_UP.r, WALL_UP.g, WALL_UP.b, LOG))
-	# Aurinkopaneelit länsilappeella ja antenni länsiseinällä.
+	# Aurinkopaneelit länsilappeella ja piippu (katon mukana piiloon) sekä antenni länsiseinällä.
+	pt.bx(0.3, 0.7, -0.6, -0.2, ridge - 0.5, ridge + 0.55, Color(0.12, 0.12, 0.12))  # piippu
 	for k in 2:
 		var v := -1.2 + k * 1.3
 		var x := -hx * 0.5
@@ -1595,15 +1596,24 @@ func _cabin(pt: Part) -> void:
 		var tilt := Basis(Vector3.BACK, pitch + deg_to_rad(12.0))
 		pt.box(Vector3(0.7, 0.04, 1.05), base + Vector3(0, 0.12, 0), Color(0.08, 0.12, 0.22, GLASS), tilt)
 		pt.box(Vector3(0.73, 0.03, 1.08), base + Vector3(0, 0.1, 0), Color(0.75, 0.76, 0.78, METAL), tilt)
+	pt.end_roof()
 	var mast := Part.p(-hx - 0.25, 0.6, fy + 1.0)
 	pt.cyl(mast, mast + Vector3.UP * 3.6, 0.03, Color(0.7, 0.7, 0.72, METAL))
 	for k in 5:
 		var y := 3.0 + k * 0.12
 		pt.beam(mast + Vector3(0, y, -0.3 + k * 0.03), mast + Vector3(0, y, 0.3 - k * 0.03), 0.015, 0.015, Color(0.7, 0.7, 0.72, METAL))
 	pt.beam(mast + Vector3(0, 3.0, 0), mast + Vector3(0.6, 3.0, 0), 0.02, 0.02, Color(0.7, 0.7, 0.72, METAL))
-	pt.bx(0.3, 0.7, -0.6, -0.2, ridge - 0.5, ridge + 0.55, Color(0.12, 0.12, 0.12))  # piippu
-	# Törmäys: runko.
-	pt.body.add_child(B.box_shape(Vector3(hx * 2.0, eave - fy, hv * 2.0), Part.p(0, 0, (fy + eave) * 0.5)))
+	# Törmäys: seinät (sisälle pääsee oviaukosta; huonekalujen törmäys paikkarit.gd) ja katto räystään korkeudella.
+	var wt := 0.2
+	var wh := eave - fy
+	var wy := (fy + eave) * 0.5
+	pt.body.add_child(B.box_shape(Vector3(hx * 2.0, wh, wt), Part.p(0, hv - wt * 0.5, wy)))  # järven puoli
+	pt.body.add_child(B.box_shape(Vector3(wt, wh, hv * 2.0), Part.p(-hx + wt * 0.5, 0, wy)))
+	pt.body.add_child(B.box_shape(Vector3(wt, wh, hv * 2.0), Part.p(hx - wt * 0.5, 0, wy)))
+	pt.body.add_child(B.box_shape(Vector3(dx0 + hx, wh, wt), Part.p((-hx + dx0) * 0.5, -hv + wt * 0.5, wy)))  # metsän puoli
+	pt.body.add_child(B.box_shape(Vector3(hx - dx1, wh, wt), Part.p((dx1 + hx) * 0.5, -hv + wt * 0.5, wy)))
+	pt.body.add_child(B.box_shape(Vector3(dx1 - dx0, eave - fy - 2.05, wt), Part.p((dx0 + dx1) * 0.5, -hv + wt * 0.5, (fy + 2.05 + eave) * 0.5)))
+	pt.body.add_child(B.box_shape(Vector3(hx * 2.0, 0.1, hv * 2.0), Part.p(0, 0, eave + 0.05)))
 	pt.body.add_child(B.box_shape(Vector3(hx * 2.0, fy - g + 0.3, hv * 2.0), Part.p(0, 0, (fy + g - 0.3) * 0.5)))
 	# Terassi itäsivulla (portaat alamökiltä järven puolella) ja siitä tasanne metsän puoleisen oven eteen;
 	# tasanteelta portaat metsään.
@@ -1683,6 +1693,36 @@ static func _clip(poly: Array, k: Vector2, c: float) -> Array:
 static func cabin_door() -> Vector3:
 	var w := cw((CABIN_DOOR.x + CABIN_DOOR.y) * 0.5, -CABIN_HV - 0.55)
 	return Vector3(w.x, floor_y(), w.y)
+
+
+## Ylämökin kehykseen (x pitkin järven puoleista seinää, v järvelle) maailman pisteestä.
+static func cabin_local(p: Vector3) -> Vector2:
+	return wc(Vector2(p.x, p.z))
+
+
+## Pelaaja ylämökin sisällä (seinien sisäpuolella, lattian tasolla).
+static func in_cabin(p: Vector3) -> bool:
+	var q := cabin_local(p)
+	var fy := floor_y()
+	return absf(q.x) < CABIN_HX - 0.15 and absf(q.y) < CABIN_HV - 0.15 and p.y > fy - 0.5 and p.y < fy + 2.0
+
+
+## Ylämökin sisällä: parisängyn vierus (päikkärit ja yöunet) ja vaatekaapin edusta (paikkarit.gd BED_SPOT, WARDROBE_SPOT).
+const CABIN_BED_SPOT := Vector2(0.3, 0.45)
+const CABIN_WARDROBE_SPOT := Vector2(-0.45, -0.95)
+
+
+static func cabin_point(q: Vector2) -> Vector3:
+	var w := cw(q.x, q.y)
+	return Vector3(w.x, floor_y(), w.y)
+
+
+static func at_cabin_bed(p: Vector3) -> bool:
+	return in_cabin(p) and cabin_local(p).distance_to(CABIN_BED_SPOT) < 0.75
+
+
+static func at_cabin_wardrobe(p: Vector3) -> bool:
+	return in_cabin(p) and cabin_local(p).distance_to(CABIN_WARDROBE_SPOT) < 0.6
 
 
 static func at_cabin_door(p: Vector3) -> bool:

@@ -77,7 +77,7 @@ const EXTRA := [
 		{"id": "retki", "text": "Tutkimusmatka: souda kumiveneellä viinakätkölle (veneessä Q)"},
 		{"id": "katkohaku", "text": "Hae viinaa tutkimusmatkan kätköltä (E olut, Q viina) – avaa oman kätkön teon"},
 		{"id": "uusikatko", "text": "Tee uusi viinakätkö lähimaastoon (E sopivassa paikassa, avautuu kätkön haun jälkeen)"},
-		{"id": "pukeudu", "text": "Pukeudu ylämökissä Happy Beachin reissua varten (Q ylämökin ovella; mökillä ollaan alasti)"},
+		{"id": "pukeudu", "text": "Pukeudu ylämökissä Happy Beachin reissua varten (E ylämökin vaatekaapilla; mökillä ollaan alasti)"},
 		{"id": "happy", "text": "Aja autolla Happy Beachille (G: automaattiajo)"},
 		{"id": "baari", "text": "Osta juoma Happy Beachin baarista (tiski sisällä tai terassilla)"},
 		{"id": "laulu", "text": "Laula karaokea Happy Beachin lavalla (E baarin sisällä)"},

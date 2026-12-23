@@ -19,9 +19,9 @@ Jaakko tai Jukka) ja ajankohta; muita ohjaa tietokone.
 | A / D | käänny |
 | Shift | juokse (kuluttaa kuntoa), uidessa ui nopeammin |
 | Välilyönti | hyppää |
-| E | nouse kumiveneeseen / veneestä; veneessä W/S soutaa, A/D kääntää ja Q aloittaa tutkimusmatkan viinakätkölle; alamökissä istu lauteille, heitä löylyä, paista pyttipannua (Marko), keitä aamukahvit (Jukka), istu pöytään; halkovajassa halot syliin ja löylyhuoneessa halko kiukaaseen (sammunut kiuas sytytetään minipelillä); ylämökin ovella päikkärit; mustikkamättäällä syö mustikoita; nuotiolla grillikatoksen takana makkaranpaisto (E) ja "Muistatko kun" -tarinat (Q); keittiön pöydässä Q: ysäritrivia; ylämökin edessä Spartan pinkiponki (syötä ja lyö) ja sen vieressä majavapallo (lyö pallo lanteita heilauttamalla); vedessä alamökin edustalla amerikanpallo (amerikkalaisen jalkapallon heittely: heitä ja ota kiinni) |
+| E | nouse kumiveneeseen / veneestä; veneessä W/S soutaa, A/D kääntää ja Q aloittaa tutkimusmatkan viinakätkölle; alamökissä istu lauteille, heitä löylyä, paista pyttipannua (Marko), keitä aamukahvit (Jukka), istu pöytään; halkovajassa halot syliin ja löylyhuoneessa halko kiukaaseen (sammunut kiuas sytytetään minipelillä); ylämökissä sängyn vieressä päikkärit ja yöunet, vaatekaapilla vaatteet päälle tai pois; mustikkamättäällä syö mustikoita; nuotiolla grillikatoksen takana makkaranpaisto (E) ja "Muistatko kun" -tarinat (Q); keittiön pöydässä Q: ysäritrivia; ylämökin edessä Spartan pinkiponki (syötä ja lyö) ja sen vieressä majavapallo (lyö pallo lanteita heilauttamalla); vedessä alamökin edustalla amerikanpallo (amerikkalaisen jalkapallon heittely: heitä ja ota kiinni) |
 | A / D (minipelissä) | pöydässä ja lauteilla katse kääntyy (myös hiiren oikea nappi pohjassa korttipöydässä) |
-| Q | kätköllä (saunan takana, rannan rinteessä tai tutkimusmatkan kätköllä) huikka viinaa (E = olut); huussin ovella kakkonen (E = ykkönen); ylämökin ovella vaatteet päälle tai pois (Happy Beachille lähdetään puettuna); veneessä tutkimusmatka viinakätkölle (uudelleen Q keskeyttää) |
+| Q | kätköllä (saunan takana, rannan rinteessä tai tutkimusmatkan kätköllä) huikka viinaa (E = olut); huussin ovella kakkonen (E = ykkönen); ylämökin vaatekaapilla vaatteet päälle tai pois (sama kuin E; Happy Beachille lähdetään puettuna); veneessä tutkimusmatka viinakätkölle (uudelleen Q keskeyttää) |
 | F | lopettaa huussin minipelin, rinteeseen virtsaamisen, rantatenniksen, majavapallon tai pallon heittelyn |
 | Enter | keskustelu: kirjoita viesti, Enter lähettää ja Esc peruu; viesti näkyy puhekuplana hahmon yläpuolella ja luetaan ääneen puhesynteesillä |
 | T (pohjassa) | kelaa aikaa 20-kertaisesti |
@@ -252,7 +252,7 @@ Testi: `tools/testit/majavapallotesti.gd` (`--headless --fixed-fps 60`), kuvakaa
 
 Porukka (Santtu, Marko, Jaakko ja Jukka) on Normipäivän MPFB-hahmoja kuten muutkin, ja mökillä ollaan suomalaiseen
 tapaan alasti ja paljain jaloin (`scripts/porukka.gd` `look`). Happy Beachille ei lähdetä alasti: autoon tai
-muskeliveneeseen nousu mökin päästä estetään, kunnes on pukeutunut. Ylämökin ovella Q pukee t-paidan, farkut ja kengät
+muskeliveneeseen nousu mökin päästä estetään, kunnes on pukeutunut. Ylämökin vaatekaapilla E (tai Q) pukee t-paidan, farkut ja kengät
 (`dressed`) ja riisuu ne taas, kun palataan. Kun pelaaja pukeutuu tai riisuutuu, tietokoneen hahmot käyvät ylämökissä
 tekemässä samoin (`ai.gd` `change_clothes`), ja mökille palattua ne käyvät riisuutumassa itse. Jos joku ei ehtinyt
 ylämökkiin ennen lähtöä, hän nousee kyytiin puettuna. Lauantain tarinassa on tehtävä "Pukeudu ylämökissä".
@@ -367,6 +367,12 @@ Kahden koneen testi: `tools/testit/moninpelitesti.gd` (ohjeet tiedoston alussa).
 
 ## Mökki
 
+**Ylämökki sisältä (`scripts/paikkarit.gd`, `mokki.gd _cabin`):** ylämökkiin kävellään sisään metsän puoleisesta
+ovesta (ovi auki sisäänpäin, seinät törmäävät, katto piiloutuu kameran tieltä kuten alamökissä). Sisällä on parisänky,
+vuodesohva, yöpöytä ja vaatekaappi oven vasemmalla puolella. Vaatekaapilla E (tai Q) pukee tai riisuu, ja sängyn
+vieressä E vie päikkäreille (klo 15–18) tai yöunille (klo 0–5). Välianimaatio kuvataan samasta huoneesta, ja
+herätään sängyn vierestä. Testi: `tools/testit/ylamokkitesti.gd` (kuvat ilman `--headless`, perään `-- <kansio>`).
+
 Aloituspaikan mökkipiha on mallinnettu valokuvista ja maastotietokannan pohjapiirroksista (`scripts/mokki.gd`):
 rantasauna eli alamökki (kuisti, piippu, lyhdyt, halkovaja), iso terassi grillikatoksineen ja telttoineen (pöytä
 penkkeineen teltan keskellä, teltta saunan katon ulkopuolella),
@@ -378,9 +384,9 @@ kumivene (1,9 × 1,0 m, 27 cm putki), jolla voi soutaa: pohja on vedenpinnan yl�
 poikittaisella puhallettavalla istuimella jalat pohjalla perää kohti. Kapeassa veneessä airojen kädensijat
 kohtaavat keskellä, ja vartalo kurottaa ja nojaa soutuvedon mukana.
 
-Päikkärit nukutaan ylämökissä klo 15-18; muulloin ovella kerrotaan, milloin päikkärit ovat. Kello neljän
+Päikkärit nukutaan ylämökissä klo 15-18; muulloin sängyn vieressä kerrotaan, milloin päikkärit ovat. Kello neljän
 aikoihin porukka alkaa jutella, että nyt päikkäreille, ja lähtee ylämökkiin nukkumaan noin tunniksi; pelaajalle
-tulee ilmoitus. Ylämökin ovella E vie nukkumaan: välianimaatiossa mökin sisältä porukan omat hahmot (Santtu, Marko
+tulee ilmoitus. Ylämökin sängyn vieressä E vie nukkumaan: välianimaatiossa mökin sisältä porukan omat hahmot (Santtu, Marko
 ja Jaakko) nukkuvat sängyissään selällään peittojen alla kuorsaten (`scripts/paikkarit.gd`), ja herätessä kunto on
 täynnä ja humala laskenut. Jukka ei nuku päikkäreitä, vaan keittää sillä aikaa kahvit alamökin liedellä ja huutaa
 päikkärien jälkeen porukan kahville: kupit ovat keittiön pöydässä.

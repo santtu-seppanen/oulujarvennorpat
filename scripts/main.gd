@@ -534,8 +534,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_booze()
 	elif event.is_action_pressed("drink") and activity == "" and _can_act() and Mokki.at_outhouse(player.global_position):
 		_start_wc("kakkonen")
-	elif event.is_action_pressed("drink") and activity == "" and _can_act() and Mokki.at_cabin_door(player.global_position):
-		_toggle_dress()
+	elif event.is_action_pressed("drink") and activity == "" and _can_act() and Mokki.at_cabin_wardrobe(player.global_position):
+		_toggle_dress()  # Q käy vaatekaapilla siinä missä E
 
 
 func _near_siima() -> bool:
@@ -699,7 +699,7 @@ func _nap_call() -> void:
 		if Porukka.CREW[player_index].name == "Jukka":
 			t += " Jukka keittää sillä aikaa kahvit."
 		else:
-			t += " E ylämökin ovella."
+			t += " E ylämökin sängyn vieressä."
 		toast(t, 5.0)
 
 
@@ -811,9 +811,9 @@ func _wake() -> void:
 	chat.bubbles_hidden = false
 	_hud.visible = true
 	player.activate_camera()
-	var d := Mokki.cabin_door()
-	player.global_position = d + Vector3.UP * 0.05
-	player.rotation.y = atan2(Mokki.CABIN_LAKE.x, Mokki.CABIN_LAKE.y)  # ovelta metsään päin
+	# Herätään ylämökissä sängyn vierestä, kasvot ovelle päin.
+	player.global_position = Mokki.cabin_point(Mokki.CABIN_BED_SPOT) + Vector3.UP * 0.05
+	player.rotation.y = atan2(Mokki.CABIN_LAKE.x, Mokki.CABIN_LAKE.y)
 	player.velocity = Vector3.ZERO
 	player.set_hidden_inside(false)
 	player.controls_enabled = true
@@ -946,17 +946,17 @@ func lose_maine(n: int, why: String, queue := false) -> void:
 	tarina._dirty = true
 
 
-## Ylämökin ovella E: päikkärit tai yöunet (Q vaihtaa vaatteet, _toggle_dress).
+## Ylämökin sängyn vieressä E: päikkärit tai yöunet. Vaatteet vaihdetaan vaatekaapilla (_toggle_dress).
 func _cabin_door_interaction() -> Dictionary:
 	if Porukka.CREW[player_index].name == "Jukka" and not Ai.night_hours(sun):
 		return {"text": "Jukka ei nuku päikkäreitä – aamukahvit keitetään alamökin liedellä"}
 	if Ai.night_hours(sun):
-		return {"text": "E: yöunille ylämökkiin (koko porukka seuraa, aamu klo 7)", "cb": func() -> void: _nap(true)}
+		return {"text": "E: sänkyyn yöunille (koko porukka seuraa, aamu klo 7)", "cb": func() -> void: _nap(true)}
 	if not Ai.nap_hours(sun):
 		if not sun.after_first_day():
 			return {"text": "Päikkärit alkavat vasta perjantaina. Yöunet klo 0–5."}
 		return {"text": "Päikkärit nukutaan klo 15–18 ja yöunet klo 0–5 (nyt klo %02d.%02d)" % [sun.local().hour, sun.local().minute]}
-	return {"text": "E: päikkärit ylämökissä", "cb": func() -> void: _nap()}
+	return {"text": "E: sänkyyn päikkäreille", "cb": func() -> void: _nap()}
 
 
 ## Ylämökissä vaatteet päälle tai pois: mökillä ollaan alasti, Happy Beachille lähdetään puettuna (auto ja muskelivene).
@@ -1036,10 +1036,11 @@ func _interaction() -> Dictionary:
 	var bush: int = mustikat.near(player.global_position)
 	if bush >= 0:
 		return {"text": "E: syö mustikoita (suihku paranee)", "cb": func() -> void: _eat_berries(bush)}
-	if Mokki.at_cabin_door(player.global_position):
-		var door_it := _cabin_door_interaction()
-		door_it.text = String(door_it.text) + " · Q: " + ("riisuudu" if player.dressed else "pukeudu Happy Beachille")
-		return door_it
+	if Mokki.at_cabin_wardrobe(player.global_position):
+		return {"text": "E: vaatekaappi – " + ("riisuudu (mökillä ollaan alasti)" if player.dressed else "pukeudu Happy Beachille"),
+			"cb": _toggle_dress}
+	if Mokki.at_cabin_bed(player.global_position):
+		return _cabin_door_interaction()
 	if tarjoilu.near(player.global_position) and player.boat == null:
 		var t := "Tarjoilupöytä"
 		var opts: Array[String] = []
@@ -1138,7 +1139,7 @@ func _enter_motorboat() -> void:
 		toast("Tutkimusmatka on kesken – lopeta se ensin (veneessä Q).", 3.0)
 		return
 	if not player.dressed and muskelivene.at == 0:
-		toast("Mökiltä ei lähdetä Happy Beachille alasti: pukeudu ensin ylämökissä (Q ylämökin ovella).", 4.0)
+		toast("Mökiltä ei lähdetä Happy Beachille alasti: pukeudu ensin ylämökissä (E ylämökin vaatekaapilla).", 4.0)
 		return
 	end_activity()
 	for g in ballgames:
@@ -1185,7 +1186,7 @@ func _motorboat_docked(idx: int) -> void:
 	mp.send({"t": "vene", "on": false, "at": idx})
 	_map.has_target = false
 	toast("%s: vene kiinni laiturissa." % muskelivene.moorings[idx].name
-		+ (" Vaatteet pois ylämökissä (Q ylämökin ovella)." if idx == 0 and player.dressed else ""), 4.0)
+		+ (" Vaatteet pois ylämökissä (E ylämökin vaatekaapilla)." if idx == 0 and player.dressed else ""), 4.0)
 
 
 ## Istumapaikka muskeliveneessä (1…3): hahmon j järjestys muiden kuin kuljettajan (driver_idx) joukossa; sama kaikilla
@@ -1292,7 +1293,7 @@ func _enter_car() -> void:
 		toast("Tutkimusmatka on kesken – lopeta se ensin (veneessä Q).", 3.0)
 		return
 	if not player.dressed and not car.near_beach_end():
-		toast("Mökiltä ei lähdetä Happy Beachille alasti: pukeudu ensin ylämökissä (Q ylämökin ovella).", 4.0)
+		toast("Mökiltä ei lähdetä Happy Beachille alasti: pukeudu ensin ylämökissä (E ylämökin vaatekaapilla).", 4.0)
 		return
 	end_activity()
 	for g in ballgames:
@@ -1320,7 +1321,7 @@ func _leave_car() -> void:
 	var home: bool = Vector2(car.global_position.x - Reitti.HOME_SPOT.x, car.global_position.z - Reitti.HOME_SPOT.y).length() < 60.0
 	_release_crew(home)
 	if home:
-		toast("Perillä mökillä. Porukka hajaantuu pihalle." + (" Vaatteet pois ylämökissä (Q ylämökin ovella)." if player.dressed else ""), 4.5)
+		toast("Perillä mökillä. Porukka hajaantuu pihalle." + (" Vaatteet pois ylämökissä (E ylämökin vaatekaapilla)." if player.dressed else ""), 4.5)
 	elif Happybeach.in_camp(car.global_position):
 		toast("Camping Happy Beach! Ravintola ja baari (E ovella), hiekkaranta törmän alla. Auto odottaa parkkipaikalla.", 5.0)
 

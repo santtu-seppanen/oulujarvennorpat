@@ -2,9 +2,9 @@ extends SceneTree
 ## Vaatetesti (headless): godot --headless --fixed-fps 60 --path . -s tools/testit/vaatetesti.gd
 ## - Mökillä koko porukka on alasti (MPFB: ei housuja, sukuelimet ja paljaat jalkaterät).
 ## - Alasti ei lähdetä Happy Beachille: autoon nousu estetään ilmoituksella.
-## - Ylämökin ovella Q pukee: pelaajalle t-paita, farkut ja kengät, ja tietokoneen hahmot käyvät ylämökissä pukeutumassa.
+## - Ylämökin vaatekaapilla Q pukee: pelaajalle t-paita, farkut ja kengät, ja tietokoneen hahmot käyvät ylämökissä pukeutumassa.
 ## - Puettuna autoon pääsee, ja tila kulkee verkossa (net_state lippu 16).
-## - Takaisin mökillä tietokoneen hahmot käyvät riisuutumassa, ja Q ylämökin ovella riisuu pelaajan.
+## - Takaisin mökillä tietokoneen hahmot käyvät riisuutumassa, ja ylämökin vaatekaappi riisuu pelaajan.
 
 const Terrain := preload("res://scripts/terrain.gd")
 
@@ -75,13 +75,12 @@ func _process(delta: float) -> bool:
 				main._enter_car()
 				check(car.driver == null, "alasti ei lähdetä autolla")
 				check(String(main._toast.text).contains("pukeudu"), "ilmoitus: %s" % main._toast.text)
-				var d: Vector3 = Mokki.cabin_door()
-				p.global_position = d + Vector3.UP * 0.1
+				p.global_position = Mokki.cabin_point(Mokki.CABIN_WARDROBE_SPOT) + Vector3.UP * 0.1
 				p.velocity = Vector3.ZERO
 				next()
 		2:
 			if t > 0.5:
-				check(Mokki.at_cabin_door(p.global_position), "pelaaja ylämökin ovella")
+				check(Mokki.at_cabin_wardrobe(p.global_position), "pelaaja ylämökin vaatekaapilla")
 				var it: Dictionary = main._interaction()
 				check(String(it.get("text", "")).contains("pukeudu"), "kehote: %s" % it.get("text", ""))
 				var ev := InputEventAction.new()
@@ -95,7 +94,7 @@ func _process(delta: float) -> bool:
 				ev.action = "drink"
 				ev.pressed = false
 				Input.parse_input_event(ev)
-				check(p.dressed and not _naked(p), "Q ylämökin ovella pukee pelaajan")
+				check(p.dressed and not _naked(p), "Q vaatekaapilla pukee pelaajan")
 				var ch: Node3D = p.body()
 				check(ch.skeleton.get_node_or_null("Genitals") == null, "puettuna ei sukuelimiä näkyvissä")
 				var f: int = p.net_state(main.player_index)[6]
@@ -143,14 +142,13 @@ func _process(delta: float) -> bool:
 					if b.brain != null and b.brain.activity == "vaatteet":
 						undressing += 1
 				check(undressing == 3, "mökillä tietokoneen hahmot lähtevät riisuutumaan (%d)" % undressing)
-				var d: Vector3 = Mokki.cabin_door()
-				p.global_position = d + Vector3.UP * 0.1
+				p.global_position = Mokki.cabin_point(Mokki.CABIN_WARDROBE_SPOT) + Vector3.UP * 0.1
 				p.velocity = Vector3.ZERO
 				next()
 		8:
 			if t > 0.5:
 				main._toggle_dress()
-				check(not p.dressed and _naked(p), "Q ylämökin ovella riisuu pelaajan")
+				check(not p.dressed and _naked(p), "vaatekaappi riisuu pelaajan")
 				next()
 		9:
 			var naked := _ai().filter(func(b: CharacterBody3D) -> bool: return not b.dressed).size()

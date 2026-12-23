@@ -670,7 +670,8 @@ func _update_camera(delta: float) -> void:
 		_cam.look_at(global_position + Vector3.UP * 0.8, Vector3.UP)
 		_cam_ready = true
 		return
-	var inside := (Mokki.room_at(global_position) != "" or Happybeach.in_building(global_position)) and boat == null
+	var inside := (Mokki.room_at(global_position) != "" or Mokki.in_cabin(global_position)
+		or Happybeach.in_building(global_position)) and boat == null
 	CamCtl.update_camera(_cam, self, eye, 4.2 if not inside else 3.6, 2.6, absf(speed) > 0.5, delta, not _cam_ready,
 		drunk_shake(), inside)
 	_cam_ready = true

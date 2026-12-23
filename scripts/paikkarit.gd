@@ -7,6 +7,10 @@ extends Node3D
 ## hahmot rakennetaan vasta ensimmäisellä kerralla.
 ## Kamera kulkee viiden kuvan läpi: ovelta sisään, alas sänkyjen väliin nukkujien kasvoihin ja lopuksi ikkunalle.
 ## Yöversio (oodin jälkeen, main.gd go_to_bed): yöpöydän lamppu sammuu kesken kuvan ja huone jää kuutamon varaan.
+## Huone on myös pelattava sisätila: ovi on auki sisäänpäin, ja huone kalusteineen (sängyt, sohva, vaatekaappi,
+## yöpöytä; törmäykset) näkyy aina. Sängyn vieressä E nukkumaan, vaatekaapilla E vaihtaa vaatteet (main.gd,
+## Mokki.at_cabin_bed / at_cabin_wardrobe). Vain välianimaatiossa: nukkujat, Z-kirjaimet, sisäkatto ja ikkunan
+## järvinäkymä (_scene_only).
 
 const B := preload("res://scripts/build.gd")
 const Mokki := preload("res://scripts/mokki.gd")
@@ -37,19 +41,27 @@ var _view: SubViewport
 var _view_cam: Camera3D
 var _jukka_root: Node3D  # Jukan patja ja nukkuja: vain yöllä
 var _jukka_ch: Node3D
+var _scene_only: Array[Node3D] = []  # näkyvät vain välianimaatiossa (play / stop)
+var _body: StaticBody3D  # kalusteiden törmäys
 
 
 func _ready() -> void:
-	visible = false
 	var fy := Mokki.floor_y()
 	var o := Mokki.cw(0.0, 0.0)
 	var x := Vector3(Mokki.CABIN_X.x, 0.0, Mokki.CABIN_X.y)
 	var z := -Vector3(Mokki.CABIN_LAKE.x, 0.0, Mokki.CABIN_LAKE.y)
 	transform = Transform3D(Basis(x, Vector3.UP, z), Vector3(o.x, fy, o.y))
+	_body = StaticBody3D.new()
+	_body.process_mode = Node.PROCESS_MODE_ALWAYS  # solmu on muuten pois käytöstä (DISABLED poistaisi törmäyksen)
+	add_child(_body)
 	_build_room()
 	_double_bed()
 	_sofa_bed()
 	_mattress()
+	_wardrobe()
+	_solid(DOUBLE[0], DOUBLE[1], DOUBLE[2], DOUBLE[3], 0.6)
+	_solid(SOFA[0], SOFA[1], SOFA[2], SOFA[3], 0.6)
+	_solid(0.05, 0.5, 1.35, 1.78, 0.55)  # yöpöytä
 	cam = Camera3D.new()
 	cam.fov = 68.0
 	cam.near = 0.05
@@ -77,6 +89,11 @@ func _ready() -> void:
 	_window_light.omni_range = 4.5
 	_window_light.position = _p(0.0, Mokki.CABIN_HV - 0.4, 1.4)
 	add_child(_window_light)
+	_lamp.visible = false
+	for n in _scene_only:
+		n.visible = false
+	for zl in _zzz:
+		zl.visible = false
 	process_mode = Node.PROCESS_MODE_DISABLED
 
 
@@ -102,6 +119,7 @@ func _build_view() -> void:
 	quad.material_override = mat
 	quad.position = _p((w[0] + w[1]) * 0.5, Mokki.CABIN_HV - 0.2, (w[2] + w[3]) * 0.5)  # normaali +z = huoneeseen päin
 	add_child(quad)
+	_scene_only.append(quad)
 
 
 ## Näkymäkamera mökin ulkopuolelle ikkunan kohdalle, katse järvelle (kutsutaan, kun välianimaatio alkaa).
@@ -139,7 +157,11 @@ func _build_room() -> void:
 		var x0 := -hx + k * (hx * 2.0 / 14.0)
 		_bx(x0, x0 + hx * 2.0 / 14.0 - 0.012, -hv, hv, 0.0, 0.02, Color(0.45, 0.32, 0.21).lightened(0.05 * (k % 3)))
 	var panel := Color(0.93, 0.93, 0.9)  # ylä puoli valkoiseksi maalattua hirttä
-	_bx(-hx, hx, -hv - 0.02, -hv, 0.0, 2.3, panel)  # metsän puoli (ovi kameran takana)
+	var dx0: float = Mokki.CABIN_DOOR.x
+	var dx1: float = Mokki.CABIN_DOOR.y
+	_bx(-hx, dx0, -hv - 0.02, -hv, 0.0, 2.3, panel)  # metsän puoli oviaukon molemmin puolin ja yläpuolella
+	_bx(dx1, hx, -hv - 0.02, -hv, 0.0, 2.3, panel)
+	_bx(dx0, dx1, -hv - 0.02, -hv, 2.08, 2.3, panel)
 	_bx(-hx - 0.02, -hx, -hv, hv, 0.0, 2.3, panel)
 	_bx(hx, hx + 0.02, -hv, hv, 0.0, 2.3, panel)
 	# Järven puoleinen seinä ikkuna-aukon ympäriltä: ikkunasta näkyy oikea järvimaisema.
@@ -149,7 +171,7 @@ func _build_room() -> void:
 	_bx(w[0], w[1], hv, hv + 0.02, 0.0, w[2], panel)
 	_bx(w[0], w[1], hv, hv + 0.02, w[3], 2.3, panel)
 	_bx(w[0] - 0.05, w[1] + 0.05, hv - 0.18, hv, w[2] - 0.04, w[2], Color(0.95, 0.95, 0.93))  # ikkunalauta
-	_bx(-hx, hx, -hv, hv, 2.3, 2.32, Color(0.86, 0.8, 0.68))  # sisäkatto
+	_scene_only.append(_bx(-hx, hx, -hv, hv, 2.3, 2.32, Color(0.86, 0.8, 0.68)))  # sisäkatto (pelissä katon läpi ylhäältä)
 	_detail_walls(hx, hv)
 	# Räsymatto ikkunan edessä.
 	var stripes := [Color(0.7, 0.2, 0.15), Color(0.2, 0.35, 0.6), Color(0.85, 0.8, 0.6), Color(0.3, 0.5, 0.3)]
@@ -194,18 +216,20 @@ func _door(x0: float, x1: float, hv: float) -> void:
 	_bx(x1, x1 + 0.06, v, v + 0.07, 0.0, 2.08, white)
 	_bx(x0 - 0.06, x1 + 0.06, v, v + 0.07, 2.02, 2.08, white)
 	_bx(x0, x1, v, v + 0.06, 0.0, 0.025, Color(0.4, 0.3, 0.2))  # kynnys
-	_bx(x0, x1, v + 0.01, v + 0.05, 0.025, 2.02, leaf)  # ovilehti
+	# Ovilehti auki sisäänpäin: saranat x0:ssa, lehti seinää vasten v-suuntaan (oviaukko vapaa kulkea).
+	var lw := x1 - x0
+	_bx(x0 - 0.04, x0, v + 0.07, v + 0.07 + lw, 0.025, 2.02, leaf)
 	for k in 2:  # kaksi koholla olevaa paneelia
 		var y0 := 0.2 + k * 0.95
-		_bx(x0 + 0.1, x1 - 0.1, v + 0.05, v + 0.065, y0, y0 + 0.8, leaf.lightened(0.12))
-	_bx(x1 - 0.12, x1 - 0.05, v + 0.05, v + 0.09, 1.0, 1.04, Color(0.75, 0.75, 0.72))  # kahva
+		_bx(x0, x0 + 0.015, v + 0.17, v + lw - 0.03, y0, y0 + 0.8, leaf.lightened(0.12))
+	_bx(x0, x0 + 0.04, v + lw - 0.05, v + lw + 0.02, 1.0, 1.04, Color(0.75, 0.75, 0.72))  # kahva
 	var hook := Color(0.2, 0.2, 0.22)  # vaatenaulakko oven vieressä, takki ja saappaat
 	_bx(x1 + 0.2, x1 + 0.9, v, v + 0.03, 1.6, 1.64, Color(0.5, 0.36, 0.22))
 	for hx2: float in [x1 + 0.35, x1 + 0.7]:
 		_bx(hx2 - 0.01, hx2 + 0.01, v + 0.03, v + 0.07, 1.6, 1.66, hook)
 	_bx(x1 + 0.28, x1 + 0.44, v + 0.05, v + 0.12, 0.95, 1.55, Color(0.2, 0.3, 0.2))  # takki
-	for bx: float in [x0 + 0.15, x0 + 0.4]:
-		_bx(bx, bx + 0.14, v + 0.12, v + 0.4, 0.0, 0.22, Color(0.12, 0.12, 0.14))  # saappaat
+	for bx: float in [x1 + 0.3, x1 + 0.55]:
+		_bx(bx, bx + 0.14, v + 0.08, v + 0.36, 0.0, 0.22, Color(0.12, 0.12, 0.14))  # saappaat naulakon alla
 
 
 ## Hirsimäiset vaakalaudat seiniin, kattopalkit, ikkunan kehys ja verhot sekä seinäkoristeet.
@@ -231,7 +255,8 @@ func _detail_walls(hx: float, hv: float) -> void:
 	var batten := Color(0.8, 0.8, 0.77)  # hirsien saumat maalin alla
 	for k in 5:
 		var y := WAINSCOT + 0.2 + k * 0.25
-		_bx(-hx, hx, -hv, -hv + 0.02, y, y + 0.04, batten)
+		_bx(-hx, Mokki.CABIN_DOOR.x, -hv, -hv + 0.02, y, y + 0.04, batten)
+		_bx(Mokki.CABIN_DOOR.y, hx, -hv, -hv + 0.02, y, y + 0.04, batten)
 		_bx(-hx, -hx + 0.02, -hv, hv, y, y + 0.04, batten)
 		_bx(hx - 0.02, hx, -hv, hv, y, y + 0.04, batten)
 		var w: Array = WINDOW
@@ -239,8 +264,8 @@ func _detail_walls(hx: float, hv: float) -> void:
 			_bx(-hx, w[0], hv - 0.02, hv, y, y + 0.04, batten)
 			_bx(w[1], hx, hv - 0.02, hv, y, y + 0.04, batten)
 	var beam := Color(0.42, 0.3, 0.19)
-	for v: float in [-1.1, 0.0, 1.1]:
-		_bx(-hx, hx, v - 0.07, v + 0.07, 2.16, 2.3, beam)
+	for v: float in [-1.1, 0.0, 1.1]:  # kattopalkit: vain välianimaatiossa (pelissä katsotaan ylhäältä)
+		_scene_only.append(_bx(-hx, hx, v - 0.07, v + 0.07, 2.16, 2.3, beam))
 	# Ikkunan kehys ja ristikarmi sekä vaaleat verhot.
 	var w: Array = WINDOW
 	var fr := Color(0.95, 0.95, 0.93)
@@ -279,6 +304,34 @@ func _double_bed() -> void:
 		_bx(x - 0.28, x + 0.28, r[3] - 0.42, r[3] - 0.08, 0.46, 0.57, Color(0.95, 0.95, 0.97))  # tyyny
 		_slot(x, r[2] + 0.05, 0.6, length, -1.0)
 	_duvet((r[0] + r[1]) * 0.5, r[1] - r[0] + 0.08, r[3], r[2], Color(0.65, 0.12, 0.1), 0.66, true)
+
+
+## Vaatekaappi metsän puoleista seinää vasten oven vasemmalla puolella (sohvan ja oven välissä): valkoiset ovet,
+## nupit ja päällä matkalaukku. Edessä E vaihtaa vaatteet (Mokki.CABIN_WARDROBE_SPOT).
+func _wardrobe() -> void:
+	var hv := Mokki.CABIN_HV - 0.2
+	var x0 := -0.8
+	var x1 := -0.1
+	var v0 := -hv
+	var v1 := -hv + 0.5
+	var white := Color(0.94, 0.94, 0.91)
+	_bx(x0, x1, v0, v1, 0.0, 1.95, white.darkened(0.08))
+	for k in 2:
+		var a := lerpf(x0, x1, k * 0.5) + 0.02
+		_bx(a, a + (x1 - x0) * 0.5 - 0.04, v1, v1 + 0.02, 0.06, 1.9, white)
+		_bx(a + (0.29 if k == 0 else 0.02), a + (0.31 if k == 0 else 0.04), v1 + 0.02, v1 + 0.05, 0.95, 1.1, Color(0.6, 0.6, 0.58))
+	_bx(x0 + 0.08, x1 - 0.1, v0 + 0.05, v1 - 0.05, 1.95, 2.2, Color(0.55, 0.15, 0.12))  # matkalaukku
+	_solid(x0, x1, v0, v1, 1.95)
+
+
+## Kalusteen törmäys: laatikko mökin kehyksessä lattiasta korkeuteen h.
+func _solid(x0: float, x1: float, v0: float, v1: float, h: float) -> void:
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(x1 - x0, h, v1 - v0)
+	cs.shape = sh
+	cs.position = _p((x0 + x1) * 0.5, (v0 + v1) * 0.5, h * 0.5)
+	_body.add_child(cs)
 
 
 ## Vuodesohva oven vasemmalla puolella: avattu sohva, selkänoja länsiseinää vasten ja käsinojat päissä, patja ja
@@ -406,6 +459,7 @@ func _build_sleepers() -> void:
 		if not jukka:
 			k += 1
 		var holder := Node3D.new()
+		_scene_only.append(holder)
 		holder.position = slot[0]
 		holder.basis = Basis.looking_at(-(slot[1] as Vector3))  # paikallinen +z päähän päin
 		(_jukka_root if jukka else self).add_child(holder)
@@ -432,7 +486,11 @@ func play(night := false, secs := 10.0) -> void:
 	_window_light.light_color = Color(0.55, 0.65, 0.95) if night else Color(0.9, 0.95, 1.0)
 	_window_light.light_energy = 0.7 if night else 1.4
 	process_mode = Node.PROCESS_MODE_INHERIT
-	visible = true
+	for n in _scene_only:
+		n.visible = true
+	for z in _zzz:
+		z.visible = true
+	_lamp.visible = true
 	_t = 0.0
 	cam.current = true
 	_aim_view()
@@ -440,7 +498,14 @@ func play(night := false, secs := 10.0) -> void:
 
 
 func stop() -> void:
-	visible = false
+	for n in _scene_only:
+		n.visible = false
+	for z in _zzz:
+		z.visible = false
+	_lamp.visible = false
+	_jukka_root.visible = false
+	_window_light.light_color = Color(0.9, 0.95, 1.0)
+	_window_light.light_energy = 1.4
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	process_mode = Node.PROCESS_MODE_DISABLED  # nukkujien animaatiot seis, kun välianimaatio ei näy
 

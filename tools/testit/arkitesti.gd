@@ -66,7 +66,7 @@ func _process(delta: float) -> bool:
 				check(lake_side < -Mokki.CABIN_HV, "ylämökin ovi metsän puolella (v %.2f)" % lake_side)
 				p.promille = 1.9  # kohtalaisessa humalassa
 				p.stamina = 20.0
-				_put(p, d)
+				_put(p, Mokki.cabin_point(Mokki.CABIN_BED_SPOT))  # nukkumaan mennään sängyn vierestä
 				main.sun.t_utc = main.sun._local_to_utc(2026, 7, 8, 12, 0)
 				next()
 		1:
@@ -75,7 +75,7 @@ func _process(delta: float) -> bool:
 				check(not early.has("cb") and str(early.get("text", "")).contains("klo 15–18"), "ennen klo 15 ei päikkäreitä: %s" % early.get("text", ""))
 				main.sun.t_utc = main.sun._local_to_utc(2026, 7, 8, 15, 30)
 				var it: Dictionary = main._interaction()
-				check(str(it.get("text", "")).contains("päikkärit"), "päikkärikehote: %s" % it.get("text", ""))
+				check(str(it.get("text", "")).contains("päikkäre"), "päikkärikehote: %s" % it.get("text", ""))
 				it.cb.call()
 				check(p.hidden_inside and not p.controls_enabled, "nukkumassa sisällä")
 				check(main._nap_scene.visible and main._nap_scene.cam.current, "välianimaatio mökin sisältä")
@@ -102,7 +102,7 @@ func _process(delta: float) -> bool:
 				for c in main.crew:
 					if c != p:
 						c.brain = null
-				_put(p, Mokki.cabin_door())
+				_put(p, Mokki.cabin_point(Mokki.CABIN_BED_SPOT))
 				next()
 		4:
 			if t > 0.5:
