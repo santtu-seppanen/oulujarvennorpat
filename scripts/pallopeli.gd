@@ -446,11 +446,31 @@ func _player(i: int) -> Dictionary:
 	return {}
 
 
+## Tietokoneen lyöntiyritys pallon laskeutuessa ulottuville tähtäyskorkeudelle (laji voi ylikirjoittaa: esim.
+## rantatennis.gd ennakoi lyöntiliikkeen).
+func _ai_try(tb: CharacterBody3D) -> void:
+	if _vel.y >= 0.0:
+		return
+	var q := _quality(tb)
+	var dh := _pos.y - _feet(tb)
+	if q > 0.0 and dh < hit_h + 0.25:
+		if _will_hit:
+			_start_swing(tb)
+			_hit(_player(_target_i), q)
+		elif dh < low + 0.1 and not _swing.has(tb):
+			_start_swing(tb)  # myöhästynyt yritys
+
+
 ## Onnistumisen laatu 0..1 pallon paikasta hahmoon nähden (0 = ei ulottuvilla).
 func _quality(b: CharacterBody3D) -> float:
+	return _quality_at(b, _pos)
+
+
+## Laatu, jos pallo olisi kohdassa pos.
+func _quality_at(b: CharacterBody3D, pos: Vector3) -> float:
 	var p := b.global_position
-	var dh := _pos.y - _feet(b)
-	var dx := Vector2(_pos.x - p.x, _pos.z - p.z).length()
+	var dh := pos.y - _feet(b)
+	var dx := Vector2(pos.x - p.x, pos.z - p.z).length()
 	if dx > reach or dh < low or dh > high:
 		return 0.0
 	var qh := 1.0 - clampf(absf(dh - sweet) - 0.35, 0.0, 1.0)
@@ -606,16 +626,8 @@ func _physics_process(delta: float) -> void:
 			_ring.visible = _target_i == game.player_index and active
 			_ring.global_position = Vector3(land.x, _ground(land.x, land.z) + 0.03, land.z)
 			# Tietokoneen vuoro, kun pallo laskeutuu ulottuville tähtäyskorkeudelle.
-			if _brains.has(_target_i) and _vel.y < 0.0:
-				var tb: CharacterBody3D = game.crew[_target_i]
-				var q := _quality(tb)
-				var dh := _pos.y - _feet(tb)
-				if q > 0.0 and dh < hit_h + 0.25:
-					if _will_hit:
-						_start_swing(tb)
-						_hit(_player(_target_i), q)
-					elif dh < low + 0.1 and not _swing.has(tb):
-						_start_swing(tb)  # myöhästynyt yritys
+			if _brains.has(_target_i):
+				_ai_try(game.crew[_target_i])
 			var g := _ground(_pos.x, _pos.z)
 			if _state == "fly" and _pos.y - ball_r <= g:
 				_ring.visible = false

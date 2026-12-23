@@ -215,9 +215,14 @@ Spartan-rantatennistä isoilla puumailoilla (`scripts/rantatennis.gd`). Peliä e
 porukka yrittää yhdessä pitää pallon ilmassa: lyönnit lasketaan, kunnes pallo osuu maahan. Ennätys on yhteinen. Uusi ennätys tarkoittaa, että kaikki voittivat; muuten kaikki hävisivät.
 
 - Kentällä E ja valinta "Spartan pinkiponki" aloittaa: tietokoneen hahmot tulevat paikoilleen mailat kädessä (pihalta portaita ylös).
-- E syöttää ja lyö. Pallo lähtee sille, jota kohti hahmo katsoo. Lyönti onnistuu, kun pallo on mailan
-  ulottuvilla sopivalla korkeudella; hyvällä korkeudella pallo menee tarkemmin. Keltainen rengas näyttää, mihin
-  sinulle tuleva pallo putoaa.
+- E syöttää ja lyö. Pallo lähtee sille, jota kohti hahmo katsoo. Keltainen rengas näyttää, mihin sinulle tuleva
+  pallo putoaa.
+- Lyönnit lasketaan pallon radasta (Normipäivä-Vaalan pihapingiksen tapaan): E aloittaa lyöntiliikkeen, ja osuma
+  ratkeaa vasta, kun maila ehtii palloon (0,17 s). Lyönti pitää siis aloittaa ennakoiden, ja myöhässä tai liian
+  aikaisin aloitettu lyönti menee ohi. Laji valitaan osumakohdan mukaan: kämmen (pallo oikealla), rysty (vasemmalla)
+  tai ylälyönti (korkealla). Mailakäsi kulkee taka-asennosta pallon kohdalle ja saattoon, ja hartiat kiertyvät
+  mukana. Pallon tullessa maila nousee valmiiksi taka-asentoon. Ulottuvuus mitataan jaloista, joten hypyllä
+  (välilyönti) yltää korkeisiin palloihin; tietokone ennakoi lyönnit samalla tavalla ja hyppää korkeille palloille.
 - Tietokoneen hahmot juoksevat pallon alle ja lyövät useimmiten. Humala heikentää kaikkien tarkkuutta.
 - F tai kentältä poistuminen lopettaa pelin.
 - Moninpelissä kaikki pelaavat samaa peliä samalla pallolla: kaverit liittyvät kentällä E:llä, ja pallo

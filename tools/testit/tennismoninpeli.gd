@@ -123,7 +123,8 @@ func _process(delta: float) -> bool:
 					p.global_position = Vector3(land.x, p.global_position.y, land.z)
 					p.velocity = Vector3.ZERO
 					var dh: float = tn._pos.y - Terrain.h(p.global_position.x, p.global_position.z)
-					if tn._vel.y < 0.0 and tn._quality(p) > 0.0 and dh < 1.3:
+					var at: Vector3 = tn._ball_at(tn.ETEEN)  # lyöntiliike ennakoiden (rantatennis.gd)
+					if not tn._strokes.has(p) and tn._vel.y - 9.81 * tn.ETEEN < 0.0 and tn._quality_at(p, at) > 0.0 and at.y - tn._feet(p) < 1.3:
 						if role == "vieras" and tn.hits >= GOAL:
 							pass  # jätetään lyömättä: pallo maahan
 						else:

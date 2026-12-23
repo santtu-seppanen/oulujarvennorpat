@@ -15,6 +15,7 @@ var clock := 0.0
 var ts := 0.0
 var ai_hits := 0
 var my_hits := 0
+var _dead_seen := false
 var _prev_hits := 0
 
 
@@ -99,11 +100,15 @@ func _process(delta: float) -> bool:
 				else:
 					ai_hits += 1
 				_prev_hits = tn.hits
+			if tn._state != "dead":
+				_dead_seen = false
 			if tn._state == "fly" and tn._target_i == main.player_index:
 				var land: Vector3 = tn._landing()
 				p.global_position = Vector3(land.x, p.global_position.y, land.z)
 				p.velocity = Vector3.ZERO
-				if tn._vel.y < 0.0 and tn._quality(p) > 0.0 and tn._pos.y - load("res://scripts/terrain.gd").h(p.global_position.x, p.global_position.z) < 1.3:
+				# Lyöntiliike ennakoiden: osuma ETEEN s päästä, kun pallo on silloin ulottuvilla (rantatennis.gd).
+				var at: Vector3 = tn._ball_at(tn.ETEEN)
+				if not tn._strokes.has(p) and tn._vel.y - 9.81 * tn.ETEEN < 0.0 and tn._quality_at(p, at) > 0.0 and at.y - tn._feet(p) < 1.3:
 					_face_ai()
 					tn._cool = 0.0
 					if tn.hits >= 16:
@@ -112,8 +117,9 @@ func _process(delta: float) -> bool:
 						ts = clock
 					else:
 						tn.act()
-			if tn._state == "dead":
-				print("ralli päättyi kesken %d lyöntiin" % tn.hits)
+			if tn._state == "dead" and not _dead_seen:
+				_dead_seen = true
+				print("ralli päättyi kesken %d lyöntiin (kohde %d)" % [tn.hits, tn._target_i])
 				if tn.hits < 16:
 					# Tietokone huti: uusi syöttö.
 					_prev_hits = 0
