@@ -32,6 +32,8 @@ const Rinnepissa := preload("res://scripts/rinnepissa.gd")
 const Rantatennis := preload("res://scripts/rantatennis.gd")
 const Majavapallo := preload("res://scripts/majavapallo.gd")
 const Amerikanpallo := preload("res://scripts/amerikanpallo.gd")
+const Frisbee := preload("res://scripts/frisbee.gd")
+const Pelivalinta := preload("res://scripts/pelivalinta.gd")
 const Tutkimusmatka := preload("res://scripts/tutkimusmatka.gd")
 const Auto := preload("res://scripts/auto.gd")
 const Tarina := preload("res://scripts/tarina.gd")
@@ -98,6 +100,8 @@ var siima_found := false  # siimakela löydetty alamökin itäpuolelta: pajatson
 var tennis: Node3D  # Spartan pinkiponki ylämökin edessä (rantatennis.gd)
 var majava: Node3D  # majavapallo pinkipongin kentän vieressä (majavapallo.gd)
 var heittely: Node3D  # amerikanpallo: heittely vedessä (amerikanpallo.gd)
+var frisbee: Node3D  # frisbee vedessä samalla alueella (frisbee.gd)
+var _picker: CanvasLayer  # pelivalinta auki (pelivalinta.gd)
 var ballgames: Array = []  # yhteiset pallopelit (pallopeli.gd): tennis, heittely ja majavapallo
 var maine := 50  # mainepisteet 0-100: laskevat mm. liiallisesta flirttailusta Sinikan kanssa (baari.gd)
 var grilli: Node  # Markon pihvit grillikatoksessa (grilli.gd)
@@ -277,7 +281,10 @@ func _ready() -> void:
 	heittely = Amerikanpallo.new()
 	heittely.game = self
 	add_child(heittely)
-	ballgames = [tennis, heittely, majava]
+	frisbee = Frisbee.new()
+	frisbee.game = self
+	add_child(frisbee)
+	ballgames = [tennis, heittely, majava, frisbee]
 	retki = Tutkimusmatka.new()
 	retki.game = self
 	add_child(retki)
@@ -846,6 +853,28 @@ func _morning() -> void:
 
 # --- Huussi ja rinne ---------------------------------------------------------------------------------------------
 
+## Pelivalinta: valikko auki, oma pelaaja paikallaan.
+func _open_picker(games: Array) -> void:
+	if _picker != null:
+		return
+	var pk := Pelivalinta.new()
+	pk.game = self
+	pk.games = games
+	_picker = pk
+	player.controls_enabled = false
+	player.velocity = Vector3.ZERO
+	add_child(pk)
+
+
+## Valittu pallopeli alkaa: pelaaja siirtyy sen alueelle (vierekkäiset kentät), jos ei jo ole siellä.
+func play_ballgame(g: Node3D) -> void:
+	if not g.in_area(player.global_position, 0.5):
+		var k: int = g._nearest_spot(player.global_position, [])
+		player.global_position = g._spot_pos(k) + Vector3.UP * 0.1
+		player.velocity = Vector3.ZERO
+	g.start()
+
+
 func _can_act() -> bool:
 	return player.boat == null and not player.hidden_inside and not player.swimming \
 		and player.pose != "Sammunut"
@@ -1063,14 +1092,12 @@ func _interaction() -> Dictionary:
 			return {"text": "Nuotio on sammunut – hae halot halkovajasta (E) ja sytytä tuli ennen makkaranpaistoa"}
 		return {"text": "E: paista makkaraa nuotiolla · Q: \"Muistatko kun\" -tarinat (vain auringonlaskun aikaan)",
 			"cb": func() -> void: start_activity("makkara")}
-	if tennis.can_start(player.global_position) and player.boat == null:
-		return {"text": "E: Spartan pinkiponki koko porukalla (ennätys %d lyöntiä)" % tennis.record, "cb": tennis.start}
-	if majava.can_start(player.global_position) and player.boat == null:
-		return {"text": "E: majavapallo: konttaa, pingismaila häntänä, pallo hännällä kaverille (pisin ralli %d)" % majava.record,
-			"cb": majava.start}
-	if heittely.can_start(player.global_position) and player.boat == null:
-		return {"text": "E: amerikanpallo koko porukalla (ennätys %d heittoa)" % heittely.record,
-			"cb": heittely.start}
+	# Pallopelit: ylämökin edessä nurmella pinkiponki tai majavapallo, vedessä amerikanpallo tai frisbee (pelivalinta.gd).
+	if player.boat == null and _ballgame() == null:
+		if tennis.can_start(player.global_position) or majava.can_start(player.global_position):
+			return {"text": "E: pelaa (Spartan pinkiponki tai majavapallo)", "cb": func() -> void: _open_picker([tennis, majava])}
+		if heittely.can_start(player.global_position):
+			return {"text": "E: pelaa (amerikanpallo tai frisbee)", "cb": func() -> void: _open_picker([heittely, frisbee])}
 	if Mokki.at_woodshed(player.global_position):
 		return {"text": "E: halot syliin saunan kiukaaseen (sauna %d °C, %s)" % [roundi(sauna.temp), sauna.fire_text()],
 			"cb": func() -> void: sauna.take_logs(player_index)}

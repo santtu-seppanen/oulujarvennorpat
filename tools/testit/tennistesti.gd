@@ -66,6 +66,9 @@ func _process(delta: float) -> bool:
 				var it: Dictionary = main._interaction()
 				check(str(it.get("text", "")).contains("Spartan pinkiponki"), "kehote: %s" % it.get("text", ""))
 				it.cb.call()
+				check(main._picker != null, "pelivalinta aukeaa")
+				main._picker.close()
+				main.play_ballgame(tn)
 				check(tn.active and tn.players.size() == 4, "peli alkoi, mukana %d" % tn.players.size())
 				next()
 		2:

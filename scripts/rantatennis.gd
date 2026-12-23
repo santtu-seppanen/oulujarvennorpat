@@ -1,7 +1,7 @@
 extends "res://scripts/pallopeli.gd"
 ## Spartan-rantatennis ylämökin edessä ruohokentällä: koko porukka pelaa yhdessä isoilla puumailoilla, eikä
 ## vastakkain. Pallo pidetään ilmassa ja lyönnit lasketaan, kunnes pallo osuu maahan (pallopeli.gd).
-## Kenttä tasataan ja raivataan (terraform, clears_tree), valkoiset rajat ja ennätystaulu kentän laidalla.
+## Kenttä tasataan ja raivataan (terraform, clears_tree); nurmi ilman rajoja ja kylttejä.
 
 ## Kenttä ylämökin kehyksessä (x pitkin järven puoleista seinää, v järvelle): mökin maanpuoleinen sivu.
 const FIELD_C := Vector2(-2.5, -11.0)
@@ -99,47 +99,13 @@ func _on_record() -> void:
 	_update_sign()
 
 
-## Valkoiset rajat ruohossa ja ennätystaulu kentän laidalla mökin puolella.
+## Kenttä on pelkkää nurmea ilman rajoja ja kylttejä: ennätys näkyy pelin kehotteessa (prompt).
 func _build_field() -> void:
-	var batch := B.Batch.new()
-	var white := Color(0.92, 0.92, 0.88)
-	var line := func(a: Vector2, b: Vector2) -> void:
-		var segs := maxi(1, int(a.distance_to(b) / 1.0))
-		for s in segs:
-			var p0 := a.lerp(b, float(s) / segs)
-			var p1 := a.lerp(b, float(s + 1) / segs)
-			var w0 := fw(p0.x, p0.y)
-			var w1 := fw(p1.x, p1.y)
-			var m := (w0 + w1) * 0.5
-			var d := w1 - w0
-			batch.add(B.boxm(Vector3(0.06, 0.02, d.length() + 0.06)), Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)),
-				Vector3(m.x, Terrain.h(m.x, m.y) + 0.005, m.y)), white)
-	var hx := FIELD_H.x - 0.5
-	var hv := FIELD_H.y - 0.5
-	line.call(Vector2(-hx, -hv), Vector2(hx, -hv))
-	line.call(Vector2(hx, -hv), Vector2(hx, hv))
-	line.call(Vector2(hx, hv), Vector2(-hx, hv))
-	line.call(Vector2(-hx, hv), Vector2(-hx, -hv))
-	# Taulu kahdella tolpalla kentän mökin puoleisella laidalla, teksti kentälle päin.
-	var bp := fw(-FIELD_H.x + 1.2, FIELD_H.y + 0.4)
-	var by := Terrain.h(bp.x, bp.y)
-	var bx := Vector3(Mokki.CABIN_X.x, 0, Mokki.CABIN_X.y)
-	for s: float in [-0.55, 0.55]:
-		batch.add(B.boxm(Vector3(0.07, 1.6, 0.07)), Transform3D(Basis(), Vector3(bp.x, by + 0.8, bp.y) + bx * s),
-			Color(0.45, 0.33, 0.2))
-	var face := Basis.looking_at(Vector3(Mokki.CABIN_LAKE.x, 0, Mokki.CABIN_LAKE.y))  # teksti kentälle päin
-	batch.add(B.boxm(Vector3(1.3, 0.55, 0.04)), Transform3D(face, Vector3(bp.x, by + 1.35, bp.y)), Color(0.18, 0.3, 0.2))
-	var mi := MeshInstance3D.new()
-	mi.mesh = batch.commit()
-	mi.material_override = B.vcol_mat()
-	add_child(mi)
-	_sign = B.label(self, "", Vector3(bp.x, by + 1.35, bp.y) + face * Vector3(0, 0, 0.03), 30, Color(1, 0.97, 0.85))
-	_sign.basis = face
-	_update_sign()
+	pass
 
 
 func _update_sign() -> void:
-	_sign.text = "SPARTAN PINKIPONKI\nEnnätys %d lyöntiä" % record
+	pass
 
 
 ## Alhaalta pihasta ja saunalta portaita ylös ylämökin terassille, oven edustan tasanteelta portaat alas kentälle.

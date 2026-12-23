@@ -1,16 +1,15 @@
 extends "res://scripts/pallopeli.gd"
 ## Majavapallo Spartan pinkipongin kentän vieressä ylämökin edessä: pelaajat konttaavat nelinkontin, ja takapuoleen
 ## pakaroiden väliin asetettu pingismaila on majavan häntä: varsi pakaravaossa, maila pystyssä. Pingispalloa lyödään
-## lanteita heilauttamalla pelaajalta toiselle; pöytää ei ole,
-## vaan oma ruohokenttä valkoisine rajoineen.
+## lanteita heilauttamalla pelaajalta toiselle; pöytää eikä rajoja ole, vaan pelataan nurmella.
 ## - Pallo lähtee sinne, minne takapuoli osoittaa: pelaajat ovat kentällä takapuolet keskelle päin, ja kohteeksi
 ##   valitaan se, joka on lähimpänä takapuolen suuntaa.
-## - Pallo saa pompata ruohossa kerran ennen paluuta (myös suoraan ilmasta saa lyödä). Jos pallo pomppaa toisen
-##   kerran, karkaa kentältä tai jää lyömättä, piste menee viimeksi lyöneelle. Jos lyönti menee ensimmäisellä
-##   pompulla rajojen yli, piste menee kohteelle. 11 pistettä voittaa erän; pisin ralli on kentän ennätys.
-## - Syöttää edellisen pisteen voittaja (alussa aloittaja). Tietokone syöttää itse, ihminen lyö lanteita heilauttamalla.
+## - Pelataan yhdessä kuten muissa pallopeleissä: lyönnit lasketaan, ja pisin ralli on yhteinen ennätys. Pallo saa
+##   pompata ruohossa kerran ennen paluuta (myös suoraan ilmasta saa lyödä); toinen pomppu, karkaaminen tai
+##   lyömättä jääminen päättää rallin. Seuraavaksi syöttää se, jolle pallo oli menossa.
+## - Tietokone syöttää itse, ihminen lyö lanteita heilauttamalla.
 ## - Pingispallo on kevyt: ilmanvastus hidastaa sitä selvästi (lentorata lasketaan samalla askeleella kaikilla koneilla).
-## Moninpeli kuten pallopeli.gd: lyönnit (mj_hit) ja pisteet (mj_miss: voittaja ja syy) kaikille, tilanne (mj_state)
+## Moninpeli kuten pallopeli.gd: lyönnit (mj_hit) ja rallin loppu (mj_miss: syy) kaikille, tilanne (mj_state)
 ## hostilta.
 
 const FIELD_C := Vector2(10.5, -11.0)  # kentän keskipiste ylämökin kehyksessä (Mokki.cw), pinkipongin kentän vieressä
@@ -18,7 +17,6 @@ const FIELD_H := Vector2(4.0, 3.0)  # puolikkaat leveydet (rajat 0,4 m reunasta 
 const LINE_IN := 0.4
 ## Pelipaikat kentän kehyksessä: salmiakki keskipisteen ympärillä, takapuolet keskelle päin.
 const SPOTS := [Vector2(-2.3, 0.0), Vector2(0.0, 1.6), Vector2(2.3, 0.0), Vector2(0.0, -1.6)]
-const WIN := 11
 
 # Konttaus (kuten Normipäivän crawler3d.gd): vartalo kallistetaan lantion ympäri lähes vaakaan, kädet ja polvet IK:lla
 # maahan, pää ylös. Hahmon kehys: origo maassa lantion alla, eteen -Z.
@@ -216,82 +214,13 @@ func _make_ball() -> Node3D:
 	return mi
 
 
-## Valkoiset rajat, keskiympyrä (majavanpesä), kyltti ja ennätystaulu kentän ylämökin puoleisella laidalla.
+## Kenttä on pelkkää nurmea ilman rajoja ja kylttejä: ennätys näkyy pelin kehotteessa (prompt).
 func _build_field() -> void:
-	var batch := B.Batch.new()
-	var white := Color(0.93, 0.93, 0.88)
-	var seg := func(a: Vector2, b: Vector2) -> void:
-		var w0 := fw(a.x, a.y)
-		var w1 := fw(b.x, b.y)
-		var m := (w0 + w1) * 0.5
-		var d := w1 - w0
-		batch.add(B.boxm(Vector3(0.06, 0.02, d.length() + 0.06)), Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)),
-			Vector3(m.x, Terrain.h(m.x, m.y) + 0.005, m.y)), white)
-	var line := func(a: Vector2, b: Vector2) -> void:
-		var n := maxi(1, int(a.distance_to(b) / 1.0))
-		for s in n:
-			seg.call(a.lerp(b, float(s) / n), a.lerp(b, float(s + 1) / n))
-	var hx := FIELD_H.x - LINE_IN
-	var hv := FIELD_H.y - LINE_IN
-	line.call(Vector2(-hx, -hv), Vector2(hx, -hv))
-	line.call(Vector2(hx, -hv), Vector2(hx, hv))
-	line.call(Vector2(hx, hv), Vector2(-hx, hv))
-	line.call(Vector2(-hx, hv), Vector2(-hx, -hv))
-	for k in 24:  # keskiympyrä
-		var a0 := TAU * k / 24.0
-		var a1 := TAU * (k + 1) / 24.0
-		seg.call(Vector2(cos(a0), sin(a0)) * 0.7, Vector2(cos(a1), sin(a1)) * 0.7)
-	# Pelipaikkojen merkit: lyhyt poikkiviiva jokaisen paikan kohdalla.
-	for q: Vector2 in SPOTS:
-		var side := Vector2(-q.y, q.x).normalized() * 0.25
-		seg.call(q - side, q + side)
-	# Kyltin tolpat ylämökin puoleisella laidalla (v kasvaa järvelle päin).
-	var bp := fw(-FIELD_H.x + 1.4, FIELD_H.y + 0.5)
-	var by := Terrain.h(bp.x, bp.y)
-	var bx := Vector3(Mokki.CABIN_X.x, 0, Mokki.CABIN_X.y)
-	for s: float in [-0.75, 0.75]:
-		batch.add(B.boxm(Vector3(0.08, 1.9, 0.08)), Transform3D(Basis(), Vector3(bp.x, by + 0.95, bp.y) + bx * s),
-			Color(0.42, 0.3, 0.18))
-	var mi := MeshInstance3D.new()
-	mi.mesh = batch.commit()
-	mi.material_override = B.vcol_mat()
-	add_child(mi)
-	_plates = Node3D.new()
-	add_child(_plates)
-	_plates.global_position = Vector3(bp.x, by, bp.y)
-	_plates.basis = Basis.looking_at(Vector3(Mokki.CABIN_LAKE.x, 0, Mokki.CABIN_LAKE.y))  # teksti kentälle päin
-	var title_plate := B.sign_plate(_plates, "MAJAVAPALLO", Color(0.36, 0.22, 0.1), Color(1.0, 0.92, 0.7), 0.3, 52,
-		Color(0.95, 0.9, 0.78))
-	title_plate.position = Vector3(0, 1.62, 0)
-	_beaver_badge(title_plate)
-	_update_sign()
-
-
-## Pieni majavanhäntä-merkki kyltin kulmaan: ruskea soikio ruutukuviolla (häntä) ja pingismaila.
-func _beaver_badge(plate: Node3D) -> void:
-	var w: float = plate.get_meta("width", 1.6)
-	var tail := MeshInstance3D.new()
-	tail.mesh = B.cyl(0.09, 0.09, 0.02, 18)
-	tail.material_override = B.mat(Color(0.25, 0.15, 0.08))
-	tail.basis = Basis(Vector3.RIGHT, PI * 0.5).scaled(Vector3(0.7, 1.0, 1.3))
-	tail.position = Vector3(-w * 0.5 - 0.12, 0, 0.0)
-	plate.add_child(tail)
-	var blade := MeshInstance3D.new()
-	blade.mesh = B.cyl(0.08, 0.08, 0.02, 18)
-	blade.material_override = B.mat(Color(0.8, 0.08, 0.06))
-	blade.basis = Basis(Vector3.RIGHT, PI * 0.5)
-	blade.position = Vector3(w * 0.5 + 0.12, 0, 0.0)
-	plate.add_child(blade)
+	pass
 
 
 func _update_sign() -> void:
-	if _plates == null:
-		return
-	if _sign_rec != null:
-		_sign_rec.queue_free()
-	_sign_rec = B.sign_plate(_plates, "Pisin ralli %d lyöntiä" % record, Color(0.16, 0.28, 0.18), Color(1, 0.97, 0.85),
-		0.24, 34, Color(0.9, 0.9, 0.84))
-	_sign_rec.position = Vector3(0, 1.18, 0)
+	pass
 
 
 func _on_record() -> void:
@@ -771,9 +700,6 @@ func _fly(delta: float) -> void:
 			_pos.y = g
 			_bounces += 1
 			Sfx.play_on(game.player, "step_grass", -12.0, 2.6)
-			if _bounces == 1 and not in_lines(_pos):
-				_decide(_target_i, "out")  # lyönti rajojen yli: piste kohteelle
-				return
 			if _bounces >= 2:
 				_decide(_hitter_i, "bounce")  # kaksi pomppua: piste lyöjälle
 				return
@@ -855,30 +781,24 @@ func _on_miss(d: Dictionary) -> void:
 	_award(int(d.get("w", _hitter_i)), String(d.get("why", "lost")))
 
 
+## Ralli päättyi (pallo pomppasi kahdesti, karkasi tai jäi lyömättä): pelataan yhdessä, joten uusi ennätys on
+## kaikkien voitto ja muuten kaikki häviävät. Seuraavaksi syöttää se, jolle pallo oli menossa.
 func _award(w: int, why: String) -> void:
 	last_point = {"w": w, "why": why, "hitter": _hitter_i, "target": _target_i}
 	_drop_ball()
-	var loser := _target_i if w == _hitter_i else _hitter_i
-	if w >= 0:
-		scores[w] = int(scores.get(w, 0)) + 1
-		_server = w
+	if spots.has(_target_i):
+		_server = _target_i
 	_serve_t = 1.5
-	var wn: String = Porukka.CREW[w].name if w >= 0 else "?"
-	var reason: String = {"out": "lyönti meni yli rajojen", "bounce": "pallo pomppasi kahdesti",
-		"away": "pallo karkasi kentältä", "lost": "pallo jäi lyömättä"}.get(why, "")
+	var reason: String = {"bounce": "pallo pomppasi kahdesti", "away": "pallo karkasi", "lost": "pallo jäi lyömättä"}.get(why, "")
 	if hits > record:
 		_set_record(hits)
-		game.toast("Uusi ennätys: %d lyönnin ralli! Piste: %s (%s)." % [hits, wn, reason], 4.0)
+		game.toast("Uusi ennätys: %d lyönnin ralli! Kaikki voittivat." % hits, 4.0)
 		Sfx.play("pickup", -8.0, 1.2)
 	else:
-		game.toast("Piste: %s (%s). %s" % [wn, reason, score_text()], 3.0)
-	var lp := _player(loser)
+		game.toast("Ralli päättyi %d lyöntiin (%s) – kaikki hävisivät. Ennätys %d." % [hits, reason, record], 3.5)
+	var lp := _player(_target_i)
 	if not lp.is_empty() and not _human(lp.i):
 		_say(lp, lines_miss[hits % lines_miss.size()])
-	if w >= 0 and int(scores[w]) >= WIN:
-		game.toast("%s voitti majavapallon erän %s!" % [wn, score_text()], 5.0)
-		Sfx.play("win_small", -6.0)
-		scores.clear()
 
 
 func score_text() -> String:
@@ -925,7 +845,7 @@ func _add_human(i: int) -> void:
 
 
 func prompt() -> String:
-	var s := "Majavapallo · %s · " % score_text()
+	var s := "Majavapallo · %d lyöntiä · ennätys %d · " % [hits, record]
 	var e: String = Settings.cap("interact")
 	match _state:
 		"idle":
@@ -936,5 +856,5 @@ func prompt() -> String:
 		"fly":
 			s += ("%s heilauta lanteita (sinun vuoro)" if _target_i == game.player_index else "%s heilauta lanteita") % e
 		_:
-			s += "piste"
+			s += "pallo maahan"
 	return s + " · %s lopeta" % Settings.cap("mount")

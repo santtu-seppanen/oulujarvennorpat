@@ -88,7 +88,7 @@ func _process(delta: float) -> bool:
 				next()
 		3:
 			if t > (1.0 if role == "host" else 3.0):
-				main._interaction().cb.call()
+				main.play_ballgame(tn)  # sama kuin E ja valinta "Spartan pinkiponki" (pelivalinta.gd)
 				next()
 		4:
 			# Kaikki neljä mukana ja paikoillaan kummallakin koneella.

@@ -19,7 +19,7 @@ Jaakko tai Jukka) ja ajankohta; muita ohjaa tietokone.
 | A / D | käänny |
 | Shift | juokse (kuluttaa kuntoa), uidessa ui nopeammin |
 | Välilyönti | hyppää |
-| E | nouse kumiveneeseen / veneestä; veneessä W/S soutaa, A/D kääntää ja Q aloittaa tutkimusmatkan viinakätkölle; alamökissä istu lauteille, heitä löylyä, paista pyttipannua (Marko), keitä aamukahvit (Jukka), istu pöytään; halkovajassa halot syliin ja löylyhuoneessa halko kiukaaseen (sammunut kiuas sytytetään minipelillä); ylämökissä sängyn vieressä päikkärit ja yöunet, vaatekaapilla vaatteet päälle tai pois; mustikkamättäällä syö mustikoita; nuotiolla grillikatoksen takana makkaranpaisto (E) ja "Muistatko kun" -tarinat (Q); keittiön pöydässä Q: ysäritrivia; ylämökin edessä Spartan pinkiponki (syötä ja lyö) ja sen vieressä majavapallo (lyö pallo lanteita heilauttamalla); vedessä alamökin edustalla amerikanpallo (amerikkalaisen jalkapallon heittely: heitä ja ota kiinni) |
+| E | nouse kumiveneeseen / veneestä; veneessä W/S soutaa, A/D kääntää ja Q aloittaa tutkimusmatkan viinakätkölle; alamökissä istu lauteille, heitä löylyä, paista pyttipannua (Marko), keitä aamukahvit (Jukka), istu pöytään; halkovajassa halot syliin ja löylyhuoneessa halko kiukaaseen (sammunut kiuas sytytetään minipelillä); ylämökissä sängyn vieressä päikkärit ja yöunet, vaatekaapilla vaatteet päälle tai pois; mustikkamättäällä syö mustikoita; nuotiolla grillikatoksen takana makkaranpaisto (E) ja "Muistatko kun" -tarinat (Q); keittiön pöydässä Q: ysäritrivia; ylämökin edessä nurmella "pelaa": valitaan Spartan pinkiponki tai majavapallo; vedessä alamökin edustalla "pelaa": amerikanpallo tai frisbee (ota kiinni E:llä, heitä suunta- ja voimamittarilla) |
 | A / D (minipelissä) | pöydässä ja lauteilla katse kääntyy (myös hiiren oikea nappi pohjassa korttipöydässä) |
 | Q | kätköllä (saunan takana, rannan rinteessä tai tutkimusmatkan kätköllä) huikka viinaa (E = olut); huussin ovella kakkonen (E = ykkönen); ylämökin vaatekaapilla vaatteet päälle tai pois (sama kuin E; Happy Beachille lähdetään puettuna); veneessä tutkimusmatka viinakätkölle (uudelleen Q keskeyttää) |
 | F | lopettaa huussin minipelin, rinteeseen virtsaamisen, rantatenniksen, majavapallon tai pallon heittelyn |
@@ -200,14 +200,21 @@ generoitu silmukka jatkaa ja pätkä on vapautettu muistista, matkan alussa ei o
 puhuta ääneen, perillä puheet ääneen heti, musiikin häivyttyä maailman äänet palaavat, ja paluulla porukka ui vanavedessä mökille tavallisessa äänimaisemassa; lisäksi kumiveneen rakenne (soutajan jalat
 veneen sisällä pohjan päällä).
 
+## Pallopelit: pelataan yhdessä
+
+Kaikissa pallopeleissä on samat säännöt: pelataan yhdessä eikä vastakkain, sarjan pituus lasketaan (lyönnit tai
+onnistuneet heitot), ja pisin sarja on pelin yhteinen ennätys. Uusi ennätys on kaikkien voitto, muuten kaikki
+häviävät. Peli valitaan E:llä (`scripts/pelivalinta.gd`): ylämökin edessä nurmella Spartan pinkiponki tai
+majavapallo, vedessä alamökin edustalla amerikanpallo tai frisbee. Valinta: ↑/↓ ja E, numero tai klikkaus; F peruu.
+Kentillä ei ole rajoja eikä kylttejä, ja ennätys näkyy pelin kehotteessa.
+
 ## Rantatennis ylämökin edessä
 
-Ylämökin maanpuoleisella sivulla on tasainen ruohokenttä (14 × 9 m, valkoiset rajat), jossa pelataan
+Ylämökin maanpuoleisella sivulla on tasainen nurmikenttä (14 × 9 m, ilman merkintöjä), jossa pelataan
 Spartan-rantatennistä isoilla puumailoilla (`scripts/rantatennis.gd`). Peliä ei pelata vastakkain, vaan koko
-porukka yrittää yhdessä pitää pallon ilmassa: lyönnit lasketaan, kunnes pallo osuu maahan. Ennätys on yhteinen ja
-näkyy kentän laidan taulussa. Uusi ennätys tarkoittaa, että kaikki voittivat; muuten kaikki hävisivät.
+porukka yrittää yhdessä pitää pallon ilmassa: lyönnit lasketaan, kunnes pallo osuu maahan. Ennätys on yhteinen. Uusi ennätys tarkoittaa, että kaikki voittivat; muuten kaikki hävisivät.
 
-- Kentällä E aloittaa: tietokoneen hahmot tulevat paikoilleen mailat kädessä (pihalta portaita ylös).
+- Kentällä E ja valinta "Spartan pinkiponki" aloittaa: tietokoneen hahmot tulevat paikoilleen mailat kädessä (pihalta portaita ylös).
 - E syöttää ja lyö. Pallo lähtee sille, jota kohti hahmo katsoo. Lyönti onnistuu, kun pallo on mailan
   ulottuvilla sopivalla korkeudella; hyvällä korkeudella pallo menee tarkemmin. Keltainen rengas näyttää, mihin
   sinulle tuleva pallo putoaa.
@@ -221,30 +228,41 @@ näkyy kentän laidan taulussa. Uusi ennätys tarkoittaa, että kaikki voittivat
 Testit: `tools/testit/tennistesti.gd` (`--headless --fixed-fps 60`) ja kahden koneen
 `tools/testit/tennismoninpeli.gd` (ohjeet tiedoston alussa), kuvakaappaukset `tools/testit/tennis_kuvat.gd`.
 
-### Amerikanpallo: amerikkalaisen jalkapallon heittely vedessä
+### Amerikanpallo ja frisbee vedessä
 
-Samalla mekaniikalla (`scripts/pallopeli.gd`, yhteinen pohja rantatenniksen kanssa) heitellään amerikkalaista
-jalkapalloa vedessä alamökin edustalla, 20-30 m rannasta, jossa vettä on 0,7-1 m (`scripts/amerikanpallo.gd`).
-Vedessä E aloittaa, ja tietokoneen hahmot kahlaavat paikoilleen. E heittää ja ottaa kiinni; pallo lentää
-spiraalina, ja heitot lasketaan, kunnes pallo putoaa veteen ja jää kellumaan. Ennätys on oma ja yhteinen, ja
-moninpelissä pallo kulkee koneelta toiselle kuten tenniksessä. F lopettaa. Testi: `tools/testit/heittelytesti.gd`.
+Vedessä alamökin edustalla, 20-30 m rannasta, jossa vettä on 0,7-1 m, heitellään amerikkalaista jalkapalloa
+(`scripts/amerikanpallo.gd`) tai frisbeetä (`scripts/frisbee.gd`); molemmat perivät heittopelin
+(`scripts/heittopeli.gd`). Vedessä E avaa valinnan, ja tietokoneen hahmot kahlaavat paikoilleen.
+- Kiinniotto: E oikealla hetkellä, kun pallo tai kiekko on käsien ulottuvilla (keltainen rengas näyttää tulokohdan).
+  Liian aikaisin tai myöhään painettu E ei ota kiinni, ja veteen pudonnut heitto päättää sarjan.
+- Kiinni otettu pallo jää käteen rinnan eteen: saa kääntyä ja tähdätä rauhassa sitä kaveria kohti, jolle heittää.
+- Heitto: E aloittaa suuntamittarin (osoitin heiluu, vihreä keskellä) ja E pysäyttää; sitten voimamittari (palkki
+  täyttyy ja tyhjenee, merkki näyttää matkaan tarvittavan voiman) ja E pysäyttää. Suunnan virhe kääntää heittoa sivuun,
+  voiman virhe lyhentää tai pidentää sitä. Humala nopeuttaa ja heiluttaa osoittimia.
+- Tietokone ottaa kiinni useimmiten ja heittää hetken tähdättyään. Pallo lentää spiraalina; frisbee liitää
+  loivemmin ja pidemmälle ja pyörii vaakatasossa. Pudonnut pallo tai kiekko kelluu, ja uuden sarjan aloittaa se,
+  jolle heitto oli menossa.
+- Ennätys on onnistuneiden heittojen pisin sarja, kummallakin pelillä oma. Moninpelissä heitot, kiinniotot ja
+  putoamiset kulkevat kaikille. F lopettaa.
+
+Testi: `tools/testit/heittelytesti.gd` (`-- frisbee` frisbeelle; kuvat ilman `--headless`, perään `-- <peli> <kansio>`).
 
 ### Majavapallo: pingismaila häntänä
 
-Spartan pinkipongin kentän vieressä ylämökin edessä on oma majavapallokenttä: 8 × 6 m ruohoa valkoisine rajoineen,
-keskiympyrä ja kyltti, jossa näkyy pisin ralli (`scripts/majavapallo.gd`, pohjana `pallopeli.gd`). Kentällä E aloittaa,
+Spartan pinkipongin kentän vieressä ylämökin edessä on oma majavapallokenttä: 8 × 6 m nurmea ilman merkintöjä
+(`scripts/majavapallo.gd`, pohjana `pallopeli.gd`). E ja valinta "Majavapallo" aloittaa,
 ja kukin kävelee kentälle ja menee siellä nelinkontin: pakaroiden väliin asetettu pingismaila on majavan häntä (varsi
 pakaravaossa selän suuntaisesti taakse, lapa vaakana leveä puoli ylöspäin). Pöytää ei ole.
 - Pallo lyödään lanteita heilauttamalla ja lähtee sinne, minne takapuoli osoittaa, joten pelaajat ovat takapuolet
   keskelle päin. E heilauttaa lanteita: vartalo kallistuu pallon puolelle, lantio työntyy taakse ja lapa nousee
   palloa kohti. Konttaaja liikkuu hitaasti (W/S, A/D kääntää).
-- Pallo saa pompata ruohossa kerran (myös suoraan ilmasta saa lyödä); keltainen rengas näyttää omalle vuorolle tulevan
-  pallon ensimmäisen pompun. Toinen pomppu, kentältä karkaaminen tai lyömättä jääminen antaa pisteen viimeksi lyöneelle;
-  ensimmäisellä pompulla rajojen yli mennyt lyönti antaa pisteen kohteelle. 11 pistettä voittaa erän, ja syöttää
-  edellisen pisteen voittaja.
+- Pelataan yhdessä kuten muissa pallopeleissä: lyönnit lasketaan, ja pisin ralli on yhteinen ennätys. Pallo saa
+  pompata ruohossa kerran (myös suoraan ilmasta saa lyödä); keltainen rengas näyttää omalle vuorolle tulevan pallon
+  ensimmäisen pompun. Toinen pomppu, karkaaminen tai lyömättä jääminen päättää rallin, ja seuraavaksi syöttää se,
+  jolle pallo oli menossa.
 - Pingispallo on kevyt: lentoradassa on ilmanvastus (sama laskenta kaikilla koneilla). Tietokoneen hahmot konttaavat
   niin, että maila on pallon tulokohdassa; humala heikentää osumia. F lopettaa.
-- Moninpelissä kuten muissa pallopeleissä: lyönnit ja pisteet kaikille, tilanne ja pisteet hostilta.
+- Moninpelissä kuten muissa pallopeleissä: lyönnit ja rallin loppu kaikille, tilanne hostilta.
 
 Testi: `tools/testit/majavapallotesti.gd` (`--headless --fixed-fps 60`), kuvakaappaukset `tools/testit/majavapallo_kuvat.gd`.
 
@@ -452,7 +470,7 @@ Data tehdään uudelleen komennolla `tools/kartta/bake.py` (ks. [tools/kartta/LU
 | `scripts/tutkimusmatka.gd`, `scripts/retkimusiikki.gd` | tutkimusmatka kumiveneellä viinakätkölle porukka vanavedessä; Chariots of Fire -pätkä ja valmiiksi laskettu generoitu silmukka |
 | `scripts/ranta.gd` | hiekkaranta ja viinakätkö rannan rinteessä |
 | `scripts/kahvi.gd`, `scripts/mustikat.gd` | Jukan aamukahvit liedellä; mustikkamättäät, jotka pidentävät virtsauskaarta |
-| `scripts/pallopeli.gd`, `scripts/rantatennis.gd`, `scripts/amerikanpallo.gd`, `scripts/majavapallo.gd` | yhteiset pallopelit: pohja (osallistujat, moninpeli, lentorata, tekoäly, ennätys), rantatennis ylämökin edessä, amerikkalaisen jalkapallon heittely vedessä ja majavapallo |
+| `scripts/pallopeli.gd`, `scripts/rantatennis.gd`, `scripts/majavapallo.gd`, `scripts/heittopeli.gd`, `scripts/amerikanpallo.gd`, `scripts/frisbee.gd`, `scripts/pelivalinta.gd` | yhteiset pallopelit: pohja (osallistujat, moninpeli, lentorata, tekoäly, ennätys), rantatennis ja majavapallo ylämökin edessä, heittopelit vedessä (kiinniotto, suunta- ja voimamittari) ja pelin valinta |
 | `scripts/mpfb_rig.gd`, `scripts/lukko.gd`, `scripts/parta.gd`, `shaders/mpfb_*.gdshader` | Normipäivä-Vaalan MPFB-hahmot (rungot, lisäosat, karvoitus) ja sänkiparta ihoon |
 | `scripts/paikkarit.gd` | päikkäreiden välianimaatio: porukka nukkumassa ylämökissä |
 | `scripts/wc_game.gd`, `scripts/rinnepissa.gd` | huussin minipeli ja rinteeseen virtsaaminen |

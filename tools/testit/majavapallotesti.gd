@@ -3,8 +3,9 @@ extends SceneTree
 ## - Kenttä on tasainen ja pinkipongin kentän vieressä; E aloittaa, kaikki neljä konttaavat ja häntä on takapuolessa.
 ## - Lentorata ilmanvastuksella osuu tähtäyspisteeseen (solve).
 ## - Pelaaja syöttää ja läimäisee omalle vuorolleen tulevat pallot hännällä (siirtyy niin, että häntä on pallon
-##   tulokohdassa, takapuoli lyöjää kohti), tietokone lyö omansa. Lopuksi pelaaja jättää lyömättä: piste lyöjälle.
-## - Rajojen yli mennyt lyönti antaa pisteen kohteelle, 11 pistettä voittaa erän ja nollaa pisteet.
+##   tulokohdassa, takapuoli lyöjää kohti), tietokone lyö omansa. Lopuksi pelaaja jättää lyömättä: ralli päättyy.
+## - Pelataan yhdessä: pisteitä ei ole; karannut pallo päättää rallin, ja seuraavaksi syöttää se, jolle pallo oli menossa.
+## - Ylämökin edessä E avaa pelivalinnan (pinkiponki tai majavapallo); kentällä ei ole rajoja eikä kylttejä.
 ## - Kentältä poistuminen lopettaa: konttaus ja häntä pois, tietokoneen hahmot palaavat omiin puuhiinsa.
 
 const AiS := preload("res://scripts/ai.gd")
@@ -85,6 +86,10 @@ func _process(delta: float) -> bool:
 				var it: Dictionary = main._interaction()
 				check(str(it.get("text", "")).contains("majavapallo"), "kehote: %s" % it.get("text", ""))
 				it.cb.call()
+				check(main._picker != null, "pelivalinta aukeaa")
+				main._picker.close()
+				main.play_ballgame(mj)
+				check(mj.find_children("*", "Label3D", true, false).is_empty(), "kentällä ei kylttejä")
 				check(mj.active and mj.players.size() == 4, "peli alkoi, mukana %d" % mj.players.size())
 				# Kentän ulkopuolelta tulevat kävelevät pystyssä ja menevät kontilleen vasta kentällä.
 				for pl in mj.players:
@@ -160,7 +165,7 @@ func _process(delta: float) -> bool:
 					mj._cool = 0.0
 					mj.act()
 			if mj._state == "dead" and step == 4:
-				print("ralli päättyi %d lyöntiin (%s)" % [mj.hits, mj.score_text()])
+				print("ralli päättyi %d lyöntiin" % mj.hits)
 				if mj.hits < 10:
 					_prev_hits = 0
 					step = 6
@@ -171,16 +176,13 @@ func _process(delta: float) -> bool:
 				return true
 		5:
 			if mj._state == "dead" or mj._state == "idle":
-				print("lyöntejä %d (pelaaja %d, tietokone %d), ennätys %d, %s" % [mj.hits, my_hits, ai_hits, mj.record, mj.score_text()])
+				print("lyöntejä %d (pelaaja %d, tietokone %d), ennätys %d" % [mj.hits, my_hits, ai_hits, mj.record])
 				check(ai_hits >= 5, "tietokone lyö hännällä")
 				check(my_hits >= 1, "pelaaja lyö hännällä (%d)" % my_hits)  # tietokone arpoo kohteensa: lyöntien määrä vaihtelee
 				check(mj.record >= 10, "pisin ralli tallentui")
 				var lp: Dictionary = mj.last_point
-				print("viimeisin piste %s" % lp)
-				if String(lp.get("why", "")) == "out":
-					check(int(lp.w) == int(lp.target), "lyöjän ylilyönti: piste kohteelle")
-				else:
-					check(int(lp.get("w", -1)) == _miss_from and int(lp.target) == main.player_index, "lyömättä jäänyt pallo: piste lyöjälle")
+				print("rallin loppu %s" % lp)
+				check(int(lp.target) == main.player_index and mj._server == main.player_index, "lyömättä jäänyt pallo päätti rallin, pelaaja syöttää")
 				var cfg := ConfigFile.new()
 				check(cfg.load(mj.save_path) == OK and int(cfg.get_value("majavapallo", "ennatys", 0)) == mj.record, "ennätys tiedostossa")
 				next()
@@ -199,31 +201,23 @@ func _process(delta: float) -> bool:
 					ts = clock
 				return false
 			if mj.record >= 10 and (mj._state == "idle" or mj._state == "dead") and t > 1.0:
-				# Rajojen yli: piste kohteelle.
+				# Karkaava pallo päättää rallin: seuraavaksi syöttää kohde.
 				var tgt := -1
 				for pl in mj.players:
 					if pl.i != main.player_index:
 						tgt = pl.i
 						break
-				var before := int(mj.scores.get(tgt, 0))
 				var c: Vector3 = mj._spot_pos(-1)
 				mj._state = "idle"
 				mj._launch(main.player_index, tgt, c + Vector3.UP * 0.4, Vector3(9.0, 3.0, 0.0), 1, 77)
 				_miss_from = tgt
-				print("pisteet ennen ylilyöntiä %d" % before)
 				next()
 		7:
 			if mj._state == "dead":
-				check(int(mj.scores.get(_miss_from, 0)) >= 1, "rajojen yli: piste kohteelle (%s)" % mj.score_text())
-				# Erän voitto: 11. piste nollaa pisteet.
-				mj.scores[_miss_from] = M.WIN - 1
-				mj._hitter_i = _miss_from
-				mj._target_i = main.player_index
-				mj._award(_miss_from, "bounce")
-				check(mj.scores.is_empty(), "11 pistettä voittaa erän ja pisteet nollautuvat")
+				check(String(mj.last_point.get("why", "")) in ["away", "bounce"] and mj._server == _miss_from, "karannut pallo päätti rallin, kohde syöttää (%s)" % mj.last_point)
 				next()
 			elif t > 6.0:
-				check(false, "ylilyönti ei päättynyt (%s, pomppuja %d)" % [mj._state, mj._bounces])
+				check(false, "karkaava pallo ei päättänyt rallia (%s, pomppuja %d)" % [mj._state, mj._bounces])
 				next()
 		8:
 			if t > 2.0:
@@ -243,10 +237,6 @@ func _process(delta: float) -> bool:
 				print("vikoja %d" % fails)
 				quit(1 if fails > 0 else 0)
 				return false
-	if mj.scores.get(main.player_index, 0) >= 6 and mj.record < 2:
-		check(false, "tietokone ei palauta yhtään palloa")
-		quit(1)
-		return false
 	if clock > 420.0:
 		check(false, "aikaraja (vaihe %d)" % step)
 		quit(1)

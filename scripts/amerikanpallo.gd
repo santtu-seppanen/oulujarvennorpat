@@ -1,8 +1,9 @@
-extends "res://scripts/pallopeli.gd"
-## Amerikanpallo: amerikkalaisen jalkapallon heittely vedessä alamökin edustalla, samalla mekaniikalla kuin rantatennis
-## (pallopeli.gd): koko porukka heittelee yhdessä vyötäröön asti vedessä, ja heitot lasketaan, kunnes pallo
-## putoaa veteen. E heittää ja ottaa kiinni. Pallo kiertää lennossa pituusakselinsa ympäri (spiraali) ja kelluu
-## pudottuaan. Paikka on 20-30 m rannasta, jossa vettä on 0,7-1 m: kahlataan, ei uida.
+extends "res://scripts/heittopeli.gd"
+## Amerikanpallo: amerikkalaisen jalkapallon heittely vedessä alamökin edustalla (heittopeli.gd): koko porukka
+## heittelee yhdessä vyötäröön asti vedessä. Pallo otetaan kiinni E:llä oikealla hetkellä, ja kädessä olevan pallon
+## heitto tähdätään suunta- ja voimamittarilla. Pallo kiertää lennossa pituusakselinsa ympäri (spiraali) ja kelluu
+## pudottuaan. Paikka on 20-30 m rannasta, jossa vettä on 0,7-1 m: kahlataan, ei uida. Samalla alueella pelataan
+## myös frisbeetä (frisbee.gd); kumpi pelataan, valitaan vedessä E:llä (pelivalinta.gd).
 
 ## Pelialue pihan kehyksessä (u itään, v järvelle) ja pelipaikat salmiakkina, naapuriin n. 5,5 m.
 const AREA_C := Vector2(-4.0, 27.0)
@@ -10,7 +11,6 @@ const AREA_H := Vector2(8.0, 6.0)
 const SPOTS := [Vector2(-4.5, 0.0), Vector2(0.0, 3.2), Vector2(4.5, 0.0), Vector2(0.0, -3.2)]
 
 var _spin := 0.0
-var _sign: Label3D
 
 
 func _init() -> void:
@@ -20,10 +20,10 @@ func _init() -> void:
 	save_path = "user://amerikanpallo.cfg"
 	unit = "heittoa"
 	unit_gen = "heiton"
-	serve_text = "E: heitä (pallo lähtee sille, jota kohti katsot)"
-	hit_verb = "ota kiinni ja heitä"
+	serve_text = "E: heitä"
+	hit_verb = "ota kiinni"
 	fall_text = "Pallo veteen"
-	start_text = "Heitellään palloa vedessä yhdessä. E heittää ja ottaa kiinni."
+	start_text = "Heitellään palloa vedessä yhdessä. E ottaa kiinni; heitto suunta- ja voimamittarilla."
 	ball_r = 0.09
 	hit_h = 1.5  # rinnan korkeudelle (jalat pohjassa)
 	sweet = 1.5
@@ -37,24 +37,6 @@ func _init() -> void:
 	hit_sound = ["whoosh", -10.0, 1.1]
 	lines_miss = ["Plums!", "Liukas pallo!", "Ei se mitään, uusiks!", "Aalto vei."]
 	lines_good = ["Spiraali!", "Touchdown!", "Hyvä koppi!", "Nyt lentää!"]
-
-
-func _ready() -> void:
-	super._ready()
-	# Ennätystaulu: seiväs vedessä pelialueen rannanpuoleisella reunalla (kuten rantatenniksen taulu).
-	var w := Mokki.yw(AREA_C.x, AREA_C.y - AREA_H.y - 0.6)
-	var gy := Terrain.h(w.x, w.y)
-	B.mesh(self, B.cyl(0.06, 0.07, 2.4, 8), Vector3(w.x, gy + 1.2, w.y), Color(0.4, 0.3, 0.2))
-	_sign = B.label(self, "", Vector3(w.x, gy + 2.2, w.y), 30, Color(1, 0.97, 0.85), true)
-	_update_sign()
-
-
-func _update_sign() -> void:
-	_sign.text = "AMERIKANPALLO\nEnnätys %d heittoa" % record
-
-
-func _on_record() -> void:
-	_update_sign()
 
 
 static func area_local(p: Vector2) -> Vector2:
