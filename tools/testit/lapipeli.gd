@@ -2,7 +2,7 @@ extends SceneTree
 ## Läpipelitesti (headless): godot --headless --fixed-fps 60 --path . -s tools/testit/lapipeli.gd -- <hahmo 0-3> <voitto|laiska|haviö> [kelaus, oletus 30; 0.5 pitää tekoälyt uskottavina]
 ## Pelaa koko viikonlopun torstaista sunnuntaihin kelaamalla aikaa (tietokoneen hahmot, tekoälyt, päivänvaihdokset ja
 ## ilmoitukset pyörivät oikeina) ja tekee jokaisen tehtävän päivänsä aikana (voitto), jättää ne tekemättä (laiska) tai
-## ajaa maineen nollaan (haviö). Vikoina SCRIPT ERROR -rivit lokissa (kaikki tulostetaan) ja loppu, joka ei käynnisty.
+## ajaa maineen nollaan (haviö). Laiska häviää (ennätysrangaistukset ja oodi, #16). Vikoina SCRIPT ERROR -rivit lokissa (kaikki tulostetaan) ja loppu, joka ei käynnisty.
 
 var main: Node3D
 var who := 0
@@ -65,7 +65,8 @@ func _process(delta: float) -> bool:
 		if main.loppu.active and not _checked:
 			_checked = true
 			check(true, "loppu käynnistyi: %s" % main.loppu.mode)
-			check(main.loppu.mode == ("voitto" if mode != "haviö" else "tappio"), "oikea loppu (%s)" % main.loppu.mode)
+			# Toimeton pelaaja häviää: ennätysrangaistukset ja väliin jäänyt oodi vievät maineen nollaan (#16, tarkoituksellista).
+			check(main.loppu.mode == ("voitto" if mode == "voitto" else "tappio"), "oikea loppu (%s)" % main.loppu.mode)
 			if mode == "voitto":
 				for d in 4:
 					var missing := []
