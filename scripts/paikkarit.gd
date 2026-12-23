@@ -306,7 +306,7 @@ func _mattress() -> void:
 	_bx(-0.35, 0.35, -1.25, 0.55, 0.0, 0.03, Color(0.35, 0.4, 0.55))
 	_bx(-0.2, 0.2, -1.2, -0.9, 0.03, 0.1, Color(0.95, 0.95, 0.97))
 	_slot(0.0, 0.5, 0.17, 1.7)
-	_duvet(0.0, 0.72, -1.25, 0.55, Color(0.2, 0.5, 0.35), 0.23)
+	_duvet(0.0, 0.76, -1.25, 0.55, Color(0.2, 0.5, 0.35), 0.3)  # korkeampi: koukistuva polvi ei nouse läpi
 	while get_child_count() > n0:
 		get_child(n0).reparent(_jukka_root, false)
 	_jukka_root.visible = false

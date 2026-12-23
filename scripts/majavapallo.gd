@@ -342,7 +342,10 @@ func _start_crawl(b: CharacterBody3D) -> void:
 	ch.clear_ik()
 	ch.set_override("neck_01", Vector3.RIGHT, 0.7)  # pää ylös katsomaan eteen
 	ch.set_override("Head", Vector3.RIGHT, 0.4)
-	ch.play("Idle", 0.2)
+	# Kävelyasento pois heti (ei sulautusta) ja konttausasento samaan ruutuun: muuten ensimmäisessä ruudussa vartalo oli
+	# vaakana mutta jalat vielä kävelyasennossa suorina taakse (lankkuasento, #21).
+	ch.play("Idle", 0.0)
+	crawl_pose(b, 0.0)
 
 
 ## Varren tyvi hahmon avaruudessa: pakaravaossa lantion luun alapuolella (CLEFT_Y), vähän vaon pohjan sisällä, jotta

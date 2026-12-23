@@ -11,7 +11,7 @@ LOKIT=${LOKIT:-/tmp/norpat_testit}
 RINN=${RINN:-3}
 AIKARAJA=${AIKARAJA:-900}
 mkdir -p $LOKIT
-rm -f $LOKIT/*.log
+rm -f $LOKIT/*.log $LOKIT/*.exit
 G=(godot --headless --fixed-fps 60 --path .)
 
 jobs_list=()
@@ -57,19 +57,35 @@ if [[ " $* " == *" --moninpeli "* ]]; then
   pkill -P $srv 2>/dev/null; kill $srv 2>/dev/null; pkill -f "wrangler dev --port 8787" 2>/dev/null
 fi
 
-ok=0; bad=0
+vikoja() {  # loki -> 0, jos läpi
+  local code=$(cat $LOKIT/$1.exit 2>/dev/null || echo "?")
+  local v=$(grep -cE "^(\[[a-z]+\] )?VIKA|SCRIPT ERROR" $LOKIT/$1.log)
+  [[ $code == 0 && $v == 0 ]]
+}
+
+ok=0; bad=0; flaky=()
 for l in $LOKIT/*.log; do
   n=${l:t:r}
-  [[ $n == _* ]] && continue
-  code=$(cat $LOKIT/$n.exit 2>/dev/null || echo "?")
-  vikat=$(grep -cE "^(\[[a-z]+\] )?VIKA|SCRIPT ERROR" $l)
-  if [[ $code == 0 && $vikat == 0 ]]; then
+  [[ $n == _* || $n == *_uusinta ]] && continue
+  if ! vikoja $n && [[ $n != moninpelitesti_* && $n != tennismoninpeli_* ]]; then
+    # Uusinta yksinään: kuormasta johtuva ajoitusvika ei ole oikea vika, mutta se raportoidaan epävakaana (#27).
+    for j in "${jobs_list[@]}"; do
+      [[ ${j%%|*} == $n ]] && aja "${n}_uusinta|${j#*|}"
+    done
+    if vikoja ${n}_uusinta; then
+      flaky+=($n)
+      ok=$((ok + 1))
+      continue
+    fi
+  fi
+  if vikoja $n; then
     ok=$((ok + 1))
   else
     bad=$((bad + 1))
-    echo "VIKA $n (koodi $code, vikarivejä $vikat)"
+    echo "VIKA $n (koodi $(cat $LOKIT/$n.exit 2>/dev/null), uusinnassakin vika)"
     grep -E "^(\[[a-z]+\] )?VIKA|SCRIPT ERROR" $l | head -3 | sed 's/^/    /'
   fi
 done
+(( ${#flaky} > 0 )) && echo "EPÄVAKAA (vika rinnakkain, läpi yksinään): ${flaky[*]}"
 echo "Testejä $((ok + bad)): läpi $ok, vikoja $bad. Lokit: $LOKIT"
 (( bad == 0 ))

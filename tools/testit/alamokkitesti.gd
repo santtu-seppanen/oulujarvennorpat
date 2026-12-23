@@ -29,6 +29,8 @@ var tuppi_t := -1.0  # tupin alku (ristiseiskan jälkeen samassa pöydässä)
 
 
 func _initialize() -> void:
+	# Keskeytetyn ajon tallentama korttipeli (kesken oleva jako) ei saa vaikuttaa: tyhjästä tilasta.
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(load("res://scripts/korttipeli.gd").SAVE_PATH))
 	load("res://scripts/main.gd").skip_menu = true
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)

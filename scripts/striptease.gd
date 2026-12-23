@@ -703,9 +703,10 @@ func _take_top() -> void:
 	_top_off = true
 	var had: bool = dancer.top_mi != null and dancer.top_mi.visible
 	var col := Character.cloth_color(dancer.top_mi, Color(0.9, 0.1, 0.15))
+	var cloth := _bake_cloth(dancer.top_mi) if had else null
 	dancer.set_top_visible(false)
 	if had:
-		_hold_prop(Vector3(0.26, 0.09, 0.025), col)
+		_hold_prop(Vector3(0.26, 0.09, 0.025), col, cloth)
 
 
 ## Housut pois: housut piiloon, stringi näkyviin (stringi.gd; miehillä pussi) ja housut käteen.
@@ -715,24 +716,50 @@ func _take_pants() -> void:
 	_pants_off = true
 	var had: bool = dancer.pants_mi != null and dancer.pants_mi.visible
 	var col := Character.cloth_color(dancer.pants_mi, Color(0.2, 0.25, 0.4))
+	var cloth := _bake_cloth(dancer.pants_mi) if had else null
 	if had:
 		_stringi = Stringi.pue(dancer, stringi_color, not String(dancer.get("_mpfb_kind")).begins_with("f"))
 	dancer.set_pants_visible(false)
 	if had:
-		_hold_prop(Vector3(0.3, 0.22, 0.04), col)
+		_hold_prop(Vector3(0.3, 0.22, 0.04), col, cloth)
 		_tell("Housut alas! Stringi jää.")
 
 
 ## Vaatekappale oikeaan käteen (laatikko vaatteen värissä).
-func _hold_prop(size: Vector3, col: Color) -> void:
+## Vaatteen oma verkko jäädytettynä nykyiseen asentoon (bake_mesh_from_current_skeleton_pose) ja materiaali; null, jos
+## jäädytys ei onnistu (silloin laatikko).
+func _bake_cloth(src: MeshInstance3D) -> MeshInstance3D:
+	if src == null:
+		return null
+	var baked := src.bake_mesh_from_current_skeleton_pose()
+	if baked == null or baked.get_surface_count() == 0:
+		return null
+	var mi := MeshInstance3D.new()
+	mi.mesh = baked
+	mi.material_override = src.material_override
+	return mi
+
+
+## Vaatekappale oikeaan käteen: vaatteen oma (jäädytetty) verkko rypistettynä myttyyn (keskitetty, pienennetty ja
+## litistetty), tai laatikko vaatteen värissä, jos verkkoa ei ole.
+func _hold_prop(size: Vector3, col: Color, cloth: MeshInstance3D = null) -> void:
 	_prop = MeshInstance3D.new()
-	var m := BoxMesh.new()
-	m.size = size
-	_prop.mesh = m
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = col
-	mat.roughness = 0.6
-	_prop.material_override = mat
+	if cloth != null:
+		var aabb := cloth.mesh.get_aabb()
+		cloth.position = -aabb.get_center()
+		var holder := MeshInstance3D.new()  # _prop on MeshInstance3D: tyhjä verkko, vaate lapsena
+		holder.add_child(cloth)
+		_prop = holder
+		var k := maxf(size.x, size.y) / maxf(aabb.size.x, aabb.size.y) * 1.6
+		_prop.scale = Vector3(k, k * 0.8, k * 0.6)
+	else:
+		var m := BoxMesh.new()
+		m.size = size
+		_prop.mesh = m
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = col
+		mat.roughness = 0.6
+		_prop.material_override = mat
 	happy.add_child(_prop)
 	_prop_t = -1.0
 	_update_prop(0.0)
