@@ -9,6 +9,9 @@ extends "res://scripts/pallopeli.gd"
 ##   virhe kääntää heittoa sivuun ja voiman virhe lyhentää tai pidentää sitä. Humala heiluttaa ja nopeuttaa osoittimia.
 ## - Tietokone ottaa kiinni useimmiten ja heittää hetken tähdättyään.
 ## Sarjan pituus on onnistuneiden kiinniottojen määrä, ja pisin sarja on yhteinen ennätys.
+## Kädet (Normipäivä-Vaalan pihapingiksen tapaan liike pallon radasta): pallon kohteen kädet nousevat kohti tulevaa
+## palloa, kiinniotossa ne ovat pallon kohdalla, ja pallo pidetään molemmin käsin rinnan edessä (käsien IK); heitossa
+## kädet vapautuvat heittoliikkeeseen.
 ## Moninpeli kuten pallopeli.gd: heitot (<msg>_hit), kiinniotot (<msg>_catch: kuka pitää palloa) ja putoaminen
 ## (<msg>_miss) kaikille; kunkin hahmon kiinniotosta päättää sen ohjaaja.
 
@@ -114,8 +117,10 @@ func act() -> void:
 ## Mittareiden osoittimet (humala heiluttaa ja nopeuttaa).
 func _meter_values() -> void:
 	var drunk: float = game.player.drunk()
-	_dir_v = clampf(sin(_aim_t * (2.6 + drunk * 1.5)) + sin(_aim_t * 9.0) * 0.08 * drunk, -1.0, 1.0)
-	_pow_v = clampf(0.5 - 0.5 * cos(_aim_t * (2.2 + drunk * 1.2)) + sin(_aim_t * 7.0) * 0.04 * drunk, 0.0, 1.0)
+	if _aim == "dir":  # lukittu suunta pysyy, kun voimamittari käy
+		_dir_v = clampf(sin(_aim_t * (2.6 + drunk * 1.5)) + sin(_aim_t * 9.0) * 0.08 * drunk, -1.0, 1.0)
+	elif _aim == "pow":
+		_pow_v = clampf(0.5 - 0.5 * cos(_aim_t * (2.2 + drunk * 1.2)) + sin(_aim_t * 7.0) * 0.04 * drunk, 0.0, 1.0)
 
 
 ## Tarvittava voima (0..1) matkalle: merkki voimamittarissa.
@@ -297,7 +302,64 @@ func _physics_process(delta: float) -> void:
 	var gs := _ground(_pos.x, _pos.z)
 	_shadow.visible = _ball.visible and _state != "hold" and gs <= Terrain.h(_pos.x, _pos.z) + 0.01
 	_shadow.global_position = Vector3(_pos.x, gs + 0.01, _pos.z)
+	_hands(delta)
 	_hud_c.queue_redraw()
+
+
+# --- Kädet: valmistautuminen, kiinniotto ja pitely --------------------------------------------------------------
+
+var _reach := {}  # hahmo -> 0..1 käsien paino (pallo tulossa tai kädessä)
+
+
+func _hands(delta: float) -> void:
+	for pl in players:
+		var b: CharacterBody3D = pl.body
+		var want := 0.0
+		var at := Vector3.ZERO
+		if _state == "hold" and pl.i == _holder:
+			want = 1.0
+			at = hold_pos(pl.i)
+		elif _state == "fly" and pl.i == _target_i and not _swing.has(b):
+			# Pallo tulossa: kädet kohti sitä kohtaa, jossa pallo on käsien korkeudella (laskeutumiskohta), lähellä
+			# itse palloa kohti.
+			var land := _landing()
+			var dist := _pos.distance_to(b.global_position + Vector3.UP * hit_h)
+			at = _pos if dist < 1.6 else land
+			want = 1.0 - smoothstep(1.5, 5.0, dist)
+		var w := move_toward(float(_reach.get(b, 0.0)), want, delta * (6.0 if want > 0.5 else 3.0))
+		_reach[b] = w
+		if w <= 0.01 or _swing.has(b):
+			_clear_hands(b)
+			continue
+		_set_hands(b, at, w)
+
+
+func _set_hands(b: CharacterBody3D, at: Vector3, w: float) -> void:
+	var ch: Node3D = b.body()
+	var loc := b.to_local(at)
+	for sd: float in [1.0, -1.0]:
+		var lr := "_r" if sd > 0.0 else "_l"
+		var sh: Vector3 = b.to_local(ch.to_global(ch.bone_position("upperarm" + lr)))
+		var target := loc + Vector3(sd * ball_r * 1.1, 0, 0)
+		var off := target - sh
+		if off.length() > 0.62:
+			target = sh + off.normalized() * 0.62  # käsivarren mitta
+		var rest := sh + Vector3(sd * 0.1, -0.55, -0.1)
+		var t := rest.lerp(target, w)
+		var pole := t + Vector3(sd * 0.4, -0.35, 0.2)
+		ch.set_ik("arm" + lr, "upperarm" + lr, "lowerarm" + lr, "hand" + lr, ch.to_local(b.to_global(t)), ch.to_local(b.to_global(pole)))
+
+
+func _clear_hands(b: CharacterBody3D) -> void:
+	var ch: Node3D = b.body()
+	ch._ik.erase("arm_r")
+	ch._ik.erase("arm_l")
+
+
+func _drop(pl: Dictionary) -> void:
+	_clear_hands(pl.body)
+	_reach.erase(pl.body)
+	super._drop(pl)
 
 
 # --- Mittarit ruudulla ----------------------------------------------------------------------------------------

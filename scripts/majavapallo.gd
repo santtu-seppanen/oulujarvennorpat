@@ -85,6 +85,7 @@ var _bounces := 0
 var _since := 0.0  # aikaa viimeisestä lyönnistä
 var _server := -1  # syöttäjä (edellisen pisteen voittaja)
 var _serve_t := 0.0
+var _ai_swung := {}  # tietokoneen hahmo -> heilautti jo tälle pallolle
 var _hit_done := {}  # hahmo -> tämän läimäyksen lyönti jo tehty
 var _sign_rec: Node3D
 var _plates: Node3D
@@ -401,8 +402,15 @@ func crawl_pose(b: CharacterBody3D, delta: float) -> void:
 	# Maila: selän suuntaisesti taakse, heiluu lanteiden mukana puolelta toiselle (vähän jälkijättöisesti). Lyönnissä
 	# lanteiden heilautus nostaa lavan palloa kohti ja kääntää sen pallon puolelle.
 	var lag := sin(float(st.t) * 2.6 - 0.6) * 0.2 * (1.0 - moving) + sin(phase - 0.5) * 0.12 * moving
-	var yaw := lerpf(lag, aim * 0.8, thrust)
-	(st.tail as Node3D).basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -TAIL_SWING * thrust)
+	# Valmistautuminen (pallo tulossa, st.prep 0..1): lapa kääntyy jo pallon tulokohtaa kohti ja laskee odottamaan.
+	if _state != "fly":
+		st.prep = move_toward(float(st.get("prep", 0.0)), 0.0, delta * 3.0)
+	var prep: float = st.get("prep", 0.0)
+	var rest_yaw := lerpf(lag, float(st.get("prep_yaw", 0.0)), prep)
+	var rest_pitch := lerpf(0.0, -0.15, prep)
+	var yaw := lerpf(rest_yaw, aim, thrust)
+	var pitch := lerpf(rest_pitch, float(st.get("aim_pitch", TAIL_SWING)), thrust)
+	(st.tail as Node3D).basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -pitch)
 
 
 func _ch(b: CharacterBody3D, p: Vector3) -> Vector3:
@@ -443,11 +451,11 @@ func _make_brain() -> Brain:
 
 ## Onnistumisen laatu 0..1: pallo hännän ulottuvilla takapuolen puolella (0 = ei ulottuvilla); paras, kun pallo on lavan
 ## matkan päässä häntäluusta.
-func _quality(b: CharacterBody3D) -> float:
+func _quality_at(b: CharacterBody3D, pos: Vector3) -> float:
 	var co := coccyx_pos(b)
-	var d := _pos - co
+	var d := pos - co
 	var back := _back(b)
-	if d.length() > REACH or d.dot(back) < -0.05 or _pos.y - Terrain.h(_pos.x, _pos.z) > REACH_UP:
+	if d.length() > REACH or d.dot(back) < -0.05 or pos.y - Terrain.h(pos.x, pos.z) > REACH_UP:
 		return 0.0
 	return maxf(0.1, 1.0 - 0.7 * absf(d.length() - BLADE_C) / REACH)
 
@@ -501,8 +509,12 @@ func _start_swing(b: CharacterBody3D) -> void:
 		return  # läimäys on jo alussa (oma lyönti ja sama verkosta)
 	var st: Dictionary = _crawl.get(b, {})
 	if not st.is_empty():
-		var d := b.to_local(_pos) - b.to_local(coccyx_pos(b)) if _ball.visible else Vector3(0, 0, 1)
+		# Lapa tähdätään siihen kohtaan, jossa pallo on heilautuksen keskellä (osumahetki): kulma sivulle (yaw) ja
+		# korkeus (pitch, matalalle pallolle lapa alas ja korkealle ylös), Normipäivä-Vaalan pihapingiksen tapaan.
+		var at := ball_after(SWING_T * 0.5) if _ball.visible and _state == "fly" else _pos
+		var d := b.to_local(at) - b.to_local(coccyx_pos(b)) if _ball.visible else Vector3(0, 0, 1)
 		st.aim_yaw = clampf(atan2(d.x, maxf(d.z, 0.05)), -1.1, 1.1)
+		st.aim_pitch = clampf(atan2(d.y, maxf(Vector2(d.x, d.z).length(), 0.05)), -0.35, 1.25) if _ball.visible else TAIL_SWING
 		# Lanteet heilahtavat pallon puolelle (suoraan takana vuorotellen).
 		st.swing_side = signf(d.x) if absf(d.x) > 0.04 else -float(st.get("swing_side", -1.0))
 	super._start_swing(b)
@@ -595,6 +607,7 @@ static func step_vel(v: Vector3, h: float) -> Vector3:
 
 func _launch(by: int, to: int, p: Vector3, v: Vector3, n: int, r: int) -> void:
 	super._launch(by, to, p, v, n, r)
+	_ai_swung.clear()
 	_bounces = 0
 	_since = 0.0
 	_hit_done.erase(game.crew[to])  # uusi pallo kohteelle: sen edellinen lyönti ei estä tätä
@@ -606,6 +619,21 @@ func _launch(by: int, to: int, p: Vector3, v: Vector3, n: int, r: int) -> void:
 
 
 ## Pallon tuleva kulku: [ensimmäinen pomppu, pompun jälkeinen lakipiste] nykytilasta.
+## Pallon paikka t sekunnin päästä (sama rata kuin lennossa, pomppu mukaan lukien).
+func ball_after(t: float) -> Vector3:
+	var p := _pos
+	var v := _vel
+	var n := int(t / STEP)
+	for k in n:
+		v = step_vel(v, STEP)
+		p += v * STEP
+		var g := Terrain.h(p.x, p.z) + ball_r
+		if p.y <= g:
+			p.y = g
+			v = Vector3(v.x * BOUNCE_F, -v.y * BOUNCE_E, v.z * BOUNCE_F)
+	return p
+
+
 func predict() -> Array:
 	return simulate(_pos, _vel, _bounces > 0)
 
@@ -712,6 +740,19 @@ func _fly(delta: float) -> void:
 		return
 	var pr := predict()
 	var land: Vector3 = pr[0]
+	# Valmistautuminen: pallon kohteen lapa kääntyy tulokohtaa kohti (crawl_pose: prep, prep_yaw); muilla prep laskee.
+	var meet0: Vector3 = pr[1]
+	for pl in players:
+		var stp: Dictionary = _crawl.get(pl.body, {})
+		if stp.is_empty():
+			continue
+		var want := 0.0
+		if pl.i == _target_i:
+			var b0: CharacterBody3D = pl.body
+			var dm := b0.to_local(meet0) - b0.to_local(coccyx_pos(b0))
+			stp.prep_yaw = clampf(atan2(dm.x, maxf(dm.z, 0.05)), -1.0, 1.0)
+			want = 1.0
+		stp.prep = move_toward(float(stp.get("prep", 0.0)), want, delta * 3.0)
 	_ring.visible = _target_i == game.player_index and active and _bounces == 0
 	_ring.global_position = Vector3(land.x, _ground(land.x, land.z) + 0.02, land.z)
 	_ring.scale = Vector3.ONE * 0.5
@@ -730,18 +771,18 @@ func _fly(delta: float) -> void:
 		(br as CrawlBrain).precise = true
 		if debug:
 			_dbg_min = minf(_dbg_min, _pos.distance_to(coccyx_pos(tb)))
-		if _will_hit and not _hit_done.get(tb, false) and _quality(tb) > 0.0:
+		# Tietokone ennakoi kuten pelaaja: heilautus alkaa, kun pallo on heilautuksen keskellä ulottuvilla, ja osuma
+		# ratkeaa heilautuksen osuvassa osassa (alla). Huti-vuorolla (_will_hit epätosi) heilautus menee ohi.
+		if not _swing.has(tb) and not _ai_swung.get(tb, false) and _quality_at(tb, ball_after(SWING_T * 0.45)) > 0.0:
+			_ai_swung[tb] = true
 			_start_swing(tb)
-			_hit_done[tb] = true
-			_hit(_player(_target_i), _quality(tb))
-			return
 	# Läimäyksen osuva osa: oma pelaaja ja (verkossa) tämän koneen ohjaamat.
 	for b in _swing.keys():
 		var k := _swing_k(b)
 		if k < HIT_FROM or k > HIT_TO or _hit_done.get(b, false):
 			continue
 		var pl := _player_of(b)
-		if pl.is_empty() or pl.i != _target_i or not _owns(pl.i) or _brains.has(pl.i):
+		if pl.is_empty() or pl.i != _target_i or not _owns(pl.i) or (_brains.has(pl.i) and not _will_hit):
 			continue
 		var q := _quality(b)
 		if q > 0.0:

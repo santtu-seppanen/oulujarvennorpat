@@ -241,6 +241,8 @@ Vedessä alamökin edustalla, 20-30 m rannasta, jossa vettä on 0,7-1 m, heitell
 - Kiinniotto: E oikealla hetkellä, kun pallo tai kiekko on käsien ulottuvilla (keltainen rengas näyttää tulokohdan).
   Liian aikaisin tai myöhään painettu E ei ota kiinni, ja veteen pudonnut heitto päättää sarjan.
 - Kiinni otettu pallo jää käteen rinnan eteen: saa kääntyä ja tähdätä rauhassa sitä kaveria kohti, jolle heittää.
+- Kädet pallon radasta (kuten pinkipongissa): pallon kohteen kädet nousevat kohti tulevaa palloa, kiinniotossa ne
+  ovat pallon kohdalla, ja pallo pidetään molemmin käsin rinnan edessä; heitossa kädet vapautuvat heittoliikkeeseen.
 - Heitto: E aloittaa suuntamittarin (osoitin heiluu, vihreä keskellä) ja E pysäyttää; sitten voimamittari (palkki
   täyttyy ja tyhjenee, merkki näyttää matkaan tarvittavan voiman) ja E pysäyttää. Suunnan virhe kääntää heittoa sivuun,
   voiman virhe lyhentää tai pidentää sitä. Humala nopeuttaa ja heiluttaa osoittimia.
@@ -267,6 +269,11 @@ pakaravaossa selän suuntaisesti taakse, lapa vaakana leveä puoli ylöspäin). 
   jolle pallo oli menossa.
 - Pingispallo on kevyt: lentoradassa on ilmanvastus (sama laskenta kaikilla koneilla). Tietokoneen hahmot konttaavat
   niin, että maila on pallon tulokohdassa; humala heikentää osumia. F lopettaa.
+- Liike pallon radasta (kuten pinkipongissa): heilautuksessa lapa tähdätään siihen kohtaan, jossa pallo on
+  heilautuksen keskellä, sivusuunnassa ja korkeudessa (matalalle pallolle lapa alas, korkealle ylös). Pallon
+  tullessa kohteen lapa kääntyy valmiiksi tulokohtaa kohti. Tietokone ennakoi kuten pelaaja: heilautus alkaa, kun
+  pallo on heilautuksen keskellä ulottuvilla, ja osuma ratkeaa heilautuksen osuvassa osassa. Osuma lasketaan
+  edelleen etäisyydestä häntäluuhun (enintään 0,7 m), joten lapa ei aina ole osumahetkellä täsmälleen pallossa.
 - Moninpelissä kuten muissa pallopeleissä: lyönnit ja rallin loppu kaikille, tilanne hostilta.
 
 Testi: `tools/testit/majavapallotesti.gd` (`--headless --fixed-fps 60`), kuvakaappaukset `tools/testit/majavapallo_kuvat.gd`.

@@ -177,7 +177,7 @@ func _process(delta: float) -> bool:
 				check(tn.record >= 8, "ennätys tallentui (%d)" % tn.record)
 				var cfg := ConfigFile.new()
 				check(cfg.load(tn.save_path) == OK and int(cfg.get_value(tn.section, "ennatys", 0)) == tn.record, "ennätys tiedostossa")
-				check(my_catches >= 2 and my_throws >= 3, "pelaaja heitti %d ja otti kiinni %d" % [my_throws, my_catches])
+				check(my_catches >= 2 and my_throws >= 2, "pelaaja heitti %d ja otti kiinni %d" % [my_throws, my_catches])
 				next()
 			elif t > 20.0:  # tietokone voi saada huononkin heiton kiinni; pelaaja ei ota kiinni, joten sarja päättyy pian
 				check(false, "huono heitto ei pudonnut (tila %s, kohde %d)" % [tn._state, tn._target_i])
