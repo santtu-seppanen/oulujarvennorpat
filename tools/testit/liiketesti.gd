@@ -45,8 +45,13 @@ func check(ok: bool, what: String) -> void:
 		fails += 1
 
 
+## Pelin aika (ruutujen delta): kuormassa (rinnakkaiset testit) seinäkello karkaa pelin edelle ja aikarajat
+## umpeutuisivat ennen kuin hahmot ehtivät perille (#27).
+var _game_t := 0.0
+
+
 func now() -> float:
-	return Time.get_ticks_msec() / 1000.0 - t0
+	return _game_t
 
 
 func next() -> void:
@@ -67,6 +72,7 @@ func seated(b: CharacterBody3D) -> bool:
 
 
 func _process(_delta: float) -> bool:
+	_game_t += _delta
 	var t := now() - ts
 	var p: CharacterBody3D = main.player
 	var m: Node3D = main.world.mokki

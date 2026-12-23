@@ -234,6 +234,7 @@ func press() -> void:
 		_cheer_only(CHEERS.pick_random())
 		for k in 1 + int(_hit * 3.0) + _i / 3:
 			_throw_bill()
+		_clap_t = 1.6 + _hit
 		_start_move()
 	else:
 		_slip()
@@ -317,6 +318,7 @@ func _process(delta: float) -> void:
 					_set_phase("end")
 					Sfx.play("win", -4.0)
 					_tell("Kumarrus! Yleisö taputtaa, ja lavalle sataa seteleitä.")
+					_clap_t = END_T
 					for n in 6:
 						_throw_bill()
 				elif interactive:
@@ -328,6 +330,7 @@ func _process(delta: float) -> void:
 						_cheer_only(CHEERS.pick_random())
 					if randf() < 0.5:
 						_throw_bill()
+						_clap_t = 1.5
 		"end":
 			if _pt >= END_T:
 				finish("valmis")
@@ -361,8 +364,32 @@ func _watchers() -> Array:
 	return out
 
 
+## Taputus: istuva seurue taputtaa onnistuneen liikkeen jälkeen _clap_t sekuntia (kädet rinnan edessä yhteen ja
+## erilleen n. 3 kertaa sekunnissa, käsien IK hahmon avaruudessa). Muut katsovat vain.
+var _clap_t := 0.0
+
+
+func _clap(w: Node3D, on: bool) -> void:
+	if not on:
+		w._ik.erase("arm_l")
+		w._ik.erase("arm_r")
+		return
+	var ch: Vector3 = w.get_meta("clap_chest") if w.has_meta("clap_chest") else w.bone_position("spine_03")
+	w.set_meta("clap_chest", ch)
+	var gap := 0.03 + 0.09 * absf(sin(_t * PI * 3.2))
+	var c := ch + Vector3(0, 0.08, -0.32)
+	var lt := c + Vector3(-gap, 0, 0)
+	var rt := c + Vector3(gap, 0, 0)
+	w.set_ik("arm_l", "upperarm_l", "lowerarm_l", "hand_l", lt, lt + Vector3(-0.4, -0.3, 0.1))
+	w.set_ik("arm_r", "upperarm_r", "lowerarm_r", "hand_r", rt, rt + Vector3(0.4, -0.3, 0.1))
+
+
 func _audience_look(delta: float) -> void:
 	var target := dancer.global_position + Vector3.UP * 1.2
+	_clap_t = maxf(0.0, _clap_t - delta)
+	for w: Node3D in happy._seurue if happy != null else []:
+		if is_instance_valid(w):
+			_clap(w, _clap_t > 0.0)
 	for w: Node3D in _watchers():
 		if not is_instance_valid(w):
 			continue
@@ -376,6 +403,9 @@ func _audience_look(delta: float) -> void:
 
 
 func _audience_reset() -> void:
+	for w: Node3D in happy._seurue if happy != null else []:
+		if is_instance_valid(w):
+			_clap(w, false)
 	for w: Node3D in _look:
 		if is_instance_valid(w):
 			w.set_override("neck_01", Vector3.UP, 0.0)

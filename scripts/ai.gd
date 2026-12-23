@@ -60,7 +60,9 @@ func _init(b: CharacterBody3D, m: Node3D, s: Node, n: String) -> void:
 	mokki = m
 	sun = s
 	name = n
-	rng.seed = hash(n) + Time.get_ticks_usec()
+	# NORPAT_SIEMEN (testit, #27): kiinteä siemen, jolloin tekoälyn arvonnat toistuvat samoina ja vian voi toistaa.
+	var fixed := OS.get_environment("NORPAT_SIEMEN")
+	rng.seed = hash(n) + (int(fixed) if fixed != "" else Time.get_ticks_usec())
 
 
 func reset() -> void:

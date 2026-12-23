@@ -157,6 +157,7 @@ func _process(_d: float) -> bool:
 					if sk._overrides.has(b) and absf(sk._overrides[b][1]) > 1e-6:
 						zero = false
 				check(zero and sk._ik.is_empty(), "ohitukset ja IK nollattu")
+				check(not h._seurue[0]._ik.has("arm_l"), "taputus loppui esityksen jälkeen")
 				step = 5
 				wait = 10
 		5:
@@ -189,6 +190,10 @@ func _process(_d: float) -> bool:
 				shot("pelaaja_5_pyoritys")
 			if _at(s, "Kiipeäminen", 2.8):
 				shot("pelaaja_7_kiipeaminen")
+			if s._phase == "move" and s._pt > 0.3 and s._clap_t > 0.5 and not shots.has("taputus"):
+				shot("taputus")
+				var sr: Node3D = main.world.happy._seurue[0]
+				check(sr._ik.has("arm_l") and sr._ik.has("arm_r"), "seurue taputtaa onnistuneen liikkeen jälkeen")
 			if _at(s, "Housujen heitto", 0.8):
 				if shot("pelaaja_10_housuheitto"):
 					check(is_instance_valid(s._stringi) and s._stringi.visible, "pelaajalla stringi housujen alla")
