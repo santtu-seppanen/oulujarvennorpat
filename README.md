@@ -462,7 +462,7 @@ tulokset (vika = poistumiskoodi, `VIKA`-rivi tai `SCRIPT ERROR`; lokit `/tmp/nor
 läpipelin kaikilla hahmoilla ja tavoilla (`lapipeli.gd`: voitto, laiska, haviö), `--moninpeli` käynnistää paikallisen
 välityspalvelimen ja ajaa moninpelitestit kahdella roolilla (moninpelitesteillä on oma aikaraja, eivätkä ne jää odottamaan
 ilman palvelinta). Kuvatestit (`*_kuvat.gd`) ajetaan erikseen ilman `--headless`; saapumiskohtaus `--fixed-fps 30`:llä.
-Rinnakkaisajossa ajoitukseen sidotut tarkistukset (oodin pihvit, alamökin hella) voivat joskus epäonnistua kuormasta.
+Tekoälyn arvonnat voi kiinnittää ympäristömuuttujalla `NORPAT_SIEMEN=<n>` vian toistamiseksi.
 
 ## Tekijänoikeudet
 

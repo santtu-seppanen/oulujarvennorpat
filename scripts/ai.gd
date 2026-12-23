@@ -32,6 +32,7 @@ var _timer := 0.0
 var _seat := -1
 var _face := Vector3.ZERO
 var _stuck := 0.0
+var _meal_day := {}  # Markon ruoka -> päivä, jona se on jo tehty (_choose)
 var _last := Vector3.ZERO
 var _next := ""
 var _want := ""  # tarjoilupoyta.gd:n pyytämä puuha (ruoanlaitto): ohittaa muut jonossa olevat
@@ -283,6 +284,12 @@ func _choose() -> void:
 		_next = ""
 		_start(n)
 		return
+	# Markon ruoat ovat varmoja (README: pyttipannu klo 12–14, pihvit klo 20–22), kerran päivässä: aiemmin ne olivat
+	# satunnaisia valintoja muiden joukossa, ja joinain päivinä ruokaa ei tullut (#27).
+	var meal := _meal_due()
+	if meal != "":
+		_start(meal)
+		return
 	var total := 0.0
 	var w := {}
 	for a in ACTIVITIES:
@@ -308,6 +315,8 @@ func _choose() -> void:
 
 
 func _start(a: String) -> void:
+	if a in ["kokkaus", "grilli"] and name == "Marko" and sun != null:
+		_meal_day[a] = sun.local().day  # myös muualta aloitettu ruoka (pyyntö, testi) lasketaan tämän päivän ruoaksi
 	_leave_seat()
 	if a in ["kokkaus", "kahvi"]:
 		_stove = name
@@ -530,8 +539,23 @@ func _hide(t: float) -> void:
 	body.set_hidden_inside(true)
 
 
+## Markon ruoka-aika (pyttipannu klo 12–14, pihvit klo 20–22) ja ruoka vielä tekemättä tänään: "" tai ruoan nimi.
+func _meal_due() -> String:
+	if name != "Marko" or sun == null:
+		return ""
+	var lt: Dictionary = sun.local()
+	if lt.hour >= 12 and lt.hour < 14 and _meal_day.get("kokkaus", -1) != lt.day and (_stove == "" or _stove == name):
+		return "kokkaus"
+	if lt.hour >= 20 and lt.hour < 22 and _meal_day.get("grilli", -1) != lt.day:
+		return "grilli"
+	return ""
+
+
 func _stay(delta: float) -> void:
 	_timer -= delta
+	# Ruoka-aika keskeyttää tavallisen oleskelun (ei oodia, korttipeliä, saunaa eikä yöunta): Marko lähtee laittamaan ruokaa.
+	if _meal_due() != "" and not activity in ["oodi", "kortit", "sauna", "yo", "kokkaus", "grilli", "vaatteet"]:
+		_timer = minf(_timer, 0.0)
 	if activity == "oodi" and _sing_spot != Vector3.INF:
 		var off := Vector2(body.global_position.x - _sing_spot.x, body.global_position.z - _sing_spot.z)
 		if off.length() > 0.35:

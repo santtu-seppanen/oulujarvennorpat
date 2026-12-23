@@ -135,7 +135,7 @@ func _process(delta: float) -> bool:
 				var mk: Node3D = main.crew[1]
 				print("Marko: %s %s, hellalle %.1f m" % [mk.brain.activity, mk.pose, mk.global_position.distance_to(m.cook_spot)])
 				check(j.pose.begins_with("Sitting") and Mokki.room_at(j.global_position) == "loylyhuone", "tietokoneen Jaakko lauteilla")
-				check(mk.global_position.distance_to(m.cook_spot) < 0.8, "tietokoneen Marko hellalla")
+				check(mk.global_position.distance_to(m.cook_spot) < 1.0, "tietokoneen Marko hellalla")  # pelaaja seisoo hellalla: Marko vieressä
 				mk.brain._timer = 0.0  # Marko lopettaa: annoksia lautaselle
 				next()
 		8:
@@ -270,10 +270,10 @@ func _process(delta: float) -> bool:
 				Input.action_press("forward")
 				next()
 		18:
-			if t > 2.0:
+			if t > 3.0:  # horjuva kävely voi osua seinään: 3 s riittää varmasti yli 0,5 m:n
 				Input.action_release("forward")
 				var d: float = p.global_position.distance_to(start_pos)
-				print("käveli 2 s: %.1f m" % d)
+				print("käveli 3 s: %.1f m" % d)
 				check(d > 0.5, "tolkuttomana vielä kävelee")
 				main._booze()
 				main._booze()
