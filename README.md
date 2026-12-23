@@ -329,6 +329,9 @@ Humalassa saa ajaa, mutta ajaminen vaikeutuu koko ajan (auto vaeltaa, ohjaus yli
 
 ## Moninpeli
 
+Maine on jokaisella pelaajalla oma, mutta yhden häviö riittää: kun jonkun maine laskee nollaan, kaikkien koneiden peli
+päättyy häviöön ja koko porukka lähtee kotiin (viesti `tappio`, loppukortissa kenen maine meni; `tarina.gd _lose`).
+
 Valikosta **Moninpeli → Luo uusi peli** avaa huoneen ja näyttää sen nelikirjaimisen koodin; kaverit liittyvät
 koodilla (**Liity peliin**), selaimessa tai työpöytäversiossa. Kukin valitsee oman mökkiläisensä, ja vapaita
 hahmoja ohjaa huoneen luojan (hostin) tietokone. Host pitää myös kelloa; T kelaa aikaa kaikilta. Jos host

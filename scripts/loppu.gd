@@ -4,7 +4,7 @@ extends Node
 ##   (Michelin Markon ruoat, Barista Salosen pannukahvit, ennätykset spartalaisessa ja amerikanpallossa, kätköt löytyivät
 ##   ja uudet tehtiin), sydämet ja kyyneleet leijuvat; sitten kannetaan matkatavarat autoon ja kaahataan
 ##   auringonlaskuun (kello kiertää iltaan, kamera katsoo autoa vasten laskevaa aurinkoa); lopuksi tulos ja peli jatkuu vapaana.
-## - häviö (maine 0): sateinen ja synkkä ilta, norpat lerpattavat päätään, auto köhii ja yskii hitaasti pois tietä
+## - häviö (maine 0; moninpelissä yhdenkin pelaajan maine riittää, ja kaikki lähtevät kotiin): sateinen ja synkkä ilta, norpat lerpattavat päätään, auto köhii ja yskii hitaasti pois tietä
 ##   pitkin ja sammuu; "Hävisit pelin", vain E aloittaa uuden pelin.
 ## Hahmojen ja auton fysiikka pysäytetään cutscenen ajaksi ja ne asetetaan käsin paikoilleen.
 
@@ -127,10 +127,13 @@ func start_win(summary: String) -> void:
 	_caption.text = "Sunnuntai klo 18 – lähtö kotiin"
 
 
-func start_loss() -> void:
+## Häviö: who = toisen pelaajan nimi moninpelissä (hänen maineensa laski nollaan, ja koko porukka lähtee kotiin),
+## tyhjä = oma maine.
+func start_loss(who := "") -> void:
 	_begin("tappio")
-	_card_text = "HÄVISIT PELIN\n\nMaine laski nollaan. Kotimatka oli hiljainen.\n\nE: uusi peli"
-	_caption.text = "Maine nollassa…"
+	var why := "Maine laski nollaan." if who == "" else "%s menetti maineensa, ja koko porukka lähtee kotiin." % who
+	_card_text = "HÄVISIT PELIN\n\n%s Kotimatka oli hiljainen.\n\nE: uusi peli" % why
+	_caption.text = "Maine nollassa…" if who == "" else "%s: maine nollassa…" % who
 	_fade.color.a = 1.0
 	_rain = CPUParticles3D.new()
 	_rain.amount = 2200

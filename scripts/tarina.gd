@@ -123,6 +123,9 @@ var _best: Dictionary = {}
 
 
 func _ready() -> void:
+	game.mp.on("tappio", func(d: Dictionary, _from: int) -> void:
+		if active:
+			_lose(String(d.get("who", ""))))
 	_label = Label.new()
 	_label.add_theme_font_size_override("font_size", 16)
 	_label.add_theme_color_override("font_color", Color(1.0, 0.97, 0.85))
@@ -163,6 +166,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## Aloittaa tarinan alusta nykyisestä pelin hetkestä (jos valittu alkuhetki on tarina).
+## Peli hävitty: who on se mökkiläinen, jonka maine laski nollaan (oma tai moninpelissä toisen koneen pelaaja).
+func _lose(who: String) -> void:
+	if finished or lost:
+		return
+	lost = true
+	finished = true
+	game.loppu.start_loss(who if who != _who() else "")
+
+
 func begin() -> void:
 	active = game.sun.story
 	stash_unlocked = not game.omat_katkot.spots.is_empty()
@@ -322,9 +334,8 @@ func _process(delta: float) -> void:
 		_label.visible = false
 		return
 	if game.maine <= 0 and not finished and not lost:
-		lost = true
-		finished = true
-		game.loppu.start_loss()
+		_lose(_who())
+		game.mp.send({"t": "tappio", "who": _who()})  # yhden häviö riittää: koko porukka lähtee kotiin
 	if not finished:
 		_advance_day()
 		_poll(delta)

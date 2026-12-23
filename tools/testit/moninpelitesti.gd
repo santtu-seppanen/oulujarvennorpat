@@ -111,8 +111,17 @@ func _process(_delta: float) -> bool:
 				_verify()
 				step = 4
 		4:
+			# Hostin maine nollaan: yhden häviö riittää, ja koko porukka lähtee kotiin (tarina.gd _lose, viesti "tappio").
+			main.tarina.active = true  # tarinatila päällä molemmilla (oikeassa pelissä aina)
+			if role == "host" and not main.tarina.lost and t - start.t > 14.0:
+				main.maine = 0
+			if role != "host" and t - start.t > 16.0:
+				check(main.tarina.lost and main.loppu.active and main.loppu.mode == "tappio", "hostin häviö lopetti pelin vieraallakin")
+				check("Santtu menetti maineensa" in main.loppu._card_text, "loppukortissa kenen maine: %s" % main.loppu._card_text.replace("\n", " | "))
+				return _end()
 			# Host pysyy linjoilla, kunnes vieraskin on tarkistanut.
-			if role != "host" or t - start.t > 20.0:
+			if role == "host" and t - start.t > 22.0:
+				check(main.tarina.lost and main.loppu.mode == "tappio", "oma maine nollassa: häviö")
 				return _end()
 	return false
 
