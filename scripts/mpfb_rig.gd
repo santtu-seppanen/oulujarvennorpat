@@ -71,6 +71,14 @@ static func kind_for(look: Dictionary) -> String:
 	return "%s_%s" % [sex, shape]
 
 
+## Runko, joka on käytettävissä: selaimessa lisäpaketin runkoa (lisapaketti.gd) korvaa ennen latausta porukan runko.
+static func available(kind: String) -> String:
+	if Lukko.on(_scenes, kind) or ResourceLoader.exists(DIR + kind + ".glb"):
+		return kind
+	push_warning("MPFB-runko %s puuttuu (lisäpaketti lataamatta), käytetään m_norm" % kind)
+	return "m_norm"
+
+
 static func instantiate(kind: String) -> Node3D:
 	var ps: PackedScene = Lukko.hae(_scenes, kind)
 	if ps == null:

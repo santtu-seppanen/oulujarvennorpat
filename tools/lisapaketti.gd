@@ -1,0 +1,53 @@
+extends SceneTree
+## Selainversion lisäpaketti (scripts/lisapaketti.gd): porukan ulkopuoliset MPFB-rungot (+ _lisa) ja niiden ihot
+## tuotuina (.godot/imported) ja .import-ohjauksineen pakettiin. Pääpaketista ne jätetään pois export_presets.cfg:n
+## Web-esiasetuksen exclude_filterillä (pidä listat samoina; tämä tarkistaa sen).
+## godot --headless --path . -s tools/lisapaketti.gd -- build/web/lisa.pck
+
+func _initialize() -> void:
+	var L: GDScript = load("res://scripts/lisapaketti.gd")
+	var args := OS.get_cmdline_user_args()
+	var out: String = args[0] if args.size() > 0 else "build/web/" + L.FILE
+	var sources: Array[String] = []
+	for k: String in L.KINDS:
+		sources.append("res://assets/characters/mpfb/%s.glb" % k)
+		sources.append("res://assets/characters/mpfb/%s_lisa.glb" % k)
+		sources.append("res://assets/characters/mpfb/tex/skin_%s.jpg" % k)
+	var cfg := ConfigFile.new()
+	cfg.load("res://export_presets.cfg")
+	var excl := ""
+	for s in cfg.get_sections():
+		if cfg.get_value(s, "name", "") == "Web":
+			excl = cfg.get_value(s, "exclude_filter", "")
+	var pk := PCKPacker.new()
+	if pk.pck_start(out) != OK:
+		push_error("Ei voi kirjoittaa: " + out)
+		quit(1)
+		return
+	var n := 0
+	var koko := 0
+	var vika := false
+	for src in sources:
+		if not FileAccess.file_exists(src + ".import"):
+			continue
+		if not _excluded(src, excl):
+			push_error("%s puuttuu Web-esiasetuksen exclude_filteristä" % src)
+			vika = true
+		var imp := ConfigFile.new()
+		imp.load(src + ".import")
+		pk.add_file(src + ".import", src + ".import")
+		for dest: String in imp.get_value("deps", "dest_files", []):
+			pk.add_file(dest, dest)
+			koko += FileAccess.get_file_as_bytes(dest).size()
+			n += 1
+	pk.flush()
+	print("lisäpaketti %s: %d tiedostoa, %.1f Mt" % [out, n, koko / 1048576.0])
+	quit(1 if vika or n == 0 else 0)
+
+
+func _excluded(src: String, filt: String) -> bool:
+	var rel := src.trim_prefix("res://")
+	for f in filt.split(","):
+		if rel.match(f.strip_edges()):
+			return true
+	return false

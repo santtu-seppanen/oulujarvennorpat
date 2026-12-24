@@ -12,6 +12,7 @@ extends Node3D
 
 const B := preload("res://scripts/build.gd")
 const Latausaika := preload("res://scripts/latausaika.gd")
+const Lisapaketti := preload("res://scripts/lisapaketti.gd")
 const Looks := preload("res://scripts/looks.gd")
 const Terrain := preload("res://scripts/terrain.gd")
 const Reitti := preload("res://scripts/reitti.gd")
@@ -190,9 +191,11 @@ func _ready() -> void:
 
 
 ## Rakennus vaiheittain (_process tekee yhden vaiheen ruudussa). Autoon noustessa (main.gd) ja lähestyttäessä.
-func start_build() -> void:
+func start_build(force := false) -> void:
 	if built or not _steps.is_empty():
 		return
+	if not force and not Lisapaketti.valmis():
+		return  # selaimessa väen rungot tulevat lisäpaketissa; _check_build yrittää uudelleen
 	_steps = [_build_outside, _build_pocket]
 	_steps.append(func() -> void: _bartender = _npc({"shirt": Color(0.95, 0.95, 0.93), "pants": Color(0.08, 0.08, 0.1),
 		"shoes": Color(0.08, 0.08, 0.08), "hair": "Hair_SimpleParted", "hair_color": Color(0.25, 0.18, 0.12), "beard": true,
@@ -216,9 +219,10 @@ func start_build() -> void:
 			seurue_yaw[k], "Sitting_Idle", pocket)))
 
 
-## Loput rakennuksesta heti (sisälle mennessä, testit, lähellä).
+## Loput rakennuksesta heti (sisälle mennessä, testit, lähellä). Jos selaimen lisäpaketti ei ole vielä tullut,
+## väki tehdään porukan rungoilla (character.gd).
 func ensure_built() -> void:
-	start_build()
+	start_build(true)
 	while not _steps.is_empty():
 		_step()
 

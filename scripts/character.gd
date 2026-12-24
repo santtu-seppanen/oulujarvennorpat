@@ -41,7 +41,7 @@ func setup(look: Dictionary) -> void:
 ## glb:ssä; tässä valitaan näkyvät osat ja sävytetään ne look-arvoilla. Luunimet ovat kuten Quaterniuksella.
 ## Paljas vartalo (mpfb_shirt/mpfb_pants "none", barefoot): jalkaterät ja sukuelimet lisäosina (Mpfb.extras, <tyyppi>_lisa.glb).
 func _setup_mpfb(look: Dictionary) -> void:
-	var kind := Mpfb.kind_for(look)
+	var kind := Mpfb.available(Mpfb.kind_for(look))
 	_mpfb_kind = kind
 	_gen_chains = []
 	top_mi = null

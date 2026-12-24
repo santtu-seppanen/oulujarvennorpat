@@ -4,6 +4,7 @@ extends Node3D
 ## 64.432089 N, 26.886448 E, Äpätti, Vaala.
 
 const Latausaika := preload("res://scripts/latausaika.gd")
+const Lisapaketti := preload("res://scripts/lisapaketti.gd")
 const B := preload("res://scripts/build.gd")
 const Terrain := preload("res://scripts/terrain.gd")
 const World := preload("res://scripts/world.gd")
@@ -315,7 +316,9 @@ func _ready() -> void:
 	Settings.changed.connect(_apply_settings)
 	_apply_settings()
 	Latausaika.merkitse("main valmis")
-	get_tree().process_frame.connect(func() -> void: Latausaika.merkitse("ensimmäinen ruutu"), CONNECT_ONE_SHOT)
+	get_tree().process_frame.connect(func() -> void:
+		Latausaika.merkitse("ensimmäinen ruutu")
+		add_child(Lisapaketti.new()), CONNECT_ONE_SHOT)
 	if skip_menu:
 		skip_menu = false
 		_start_play()
