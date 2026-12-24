@@ -735,10 +735,79 @@ static func _add_leaf(sk: Skeleton3D, parent: String, leaf: String, length: floa
 	sk.set_bone_pose_position(i, Vector3(0, length, 0))
 
 
-## UAL-animaatiot sovitettuna tämän tyypin luurankoon (kerran per tyyppi).
+## Sovitettujen animaatiokirjastojen välimuisti (Normipäivä-Vaalan valmiiden välimuistien tapaan): sovitus vie n. 100 ms
+## tyyppiä kohden, välimuistista lataus n. 9 ms. Käytössä vain vientiversiossa, jonka mukaan tools/leivo_animaatiot.gd
+## (pages.yml) on leiponut porukan rungot ja julkaisutunnisteen (avain.txt). Muut rungot lasketaan kerran ja tallennetaan
+## koneen omaan välimuistiin (user://, selaimessa IndexedDB) tunnisteen alle; uusi julkaisu tyhjentää vanhan, joten
+## vanhentunut sovitus ei jää voimaan. Editorissa ja testeissä lasketaan aina (NORPAT_ANIMCACHE=1 ottaa käyttöön).
+const LIB_BAKED := "res://assets/characters/mpfb/animcache/"
+const LIB_KEY_FILE := "avain.txt"
+const LIB_USER := "user://animcache/"
+static var _lib_key = null  # null = ei tarkistettu, "" = ei välimuistia
+
+
+static func _lib_file(kind: String) -> String:
+	return "%s.res" % kind
+
+
+## Julkaisutunniste tai "" (ei välimuistia). Vaihtunut tunniste tyhjentää user://-välimuistin.
+static func _cache_key() -> String:
+	if _lib_key != null:
+		return _lib_key
+	_lib_key = ""
+	if OS.has_feature("editor") and OS.get_environment("NORPAT_ANIMCACHE") != "1":
+		return _lib_key
+	var f := FileAccess.open(LIB_BAKED + LIB_KEY_FILE, FileAccess.READ)
+	if f == null:
+		return _lib_key
+	_lib_key = f.get_as_text().strip_edges()
+	var kf := FileAccess.open(LIB_USER + LIB_KEY_FILE, FileAccess.READ)
+	var old := kf.get_as_text().strip_edges() if kf != null else ""
+	kf = null
+	if old != _lib_key:
+		DirAccess.make_dir_recursive_absolute(LIB_USER)
+		for vanha in DirAccess.get_files_at(LIB_USER):
+			DirAccess.remove_absolute(LIB_USER + vanha)
+		var w := FileAccess.open(LIB_USER + LIB_KEY_FILE, FileAccess.WRITE)
+		if w != null:
+			w.store_string(_lib_key)
+	return _lib_key
+
+
+static func _cached_library(kind: String) -> AnimationLibrary:
+	for dir: String in [LIB_BAKED, LIB_USER]:
+		var path := dir + _lib_file(kind)
+		if ResourceLoader.exists(path):
+			var lib := ResourceLoader.load(path, "AnimationLibrary", ResourceLoader.CACHE_MODE_IGNORE) as AnimationLibrary
+			if lib != null and not lib.get_animation_list().is_empty():
+				return lib
+	return null
+
+
+## UAL-animaatiot sovitettuna tämän tyypin luurankoon (kerran per tyyppi; välimuistista, jos on).
 static func library(kind: String, model: Node3D, sk: Skeleton3D, base: AnimationLibrary) -> AnimationLibrary:
 	if Lukko.on(_libs, kind):
 		return Lukko.hae(_libs, kind)
+	if _cache_key() == "":
+		return build_library(kind, model, sk, base)
+	var cached := _cached_library(kind)
+	if cached != null:
+		Lukko.aseta(_libs, kind, cached)
+		return cached
+	var lib := build_library(kind, model, sk, base)
+	compress_library(lib)
+	ResourceSaver.save(lib, LIB_USER + _lib_file(kind))
+	return lib
+
+
+## Pakattu muoto: tiedosto n. neljännes, toisto sama.
+static func compress_library(lib: AnimationLibrary) -> void:
+	for an in lib.get_animation_list():
+		lib.get_animation(an).compress()
+
+
+## Sovitus laskettuna (library ilman välimuistia; leivonta tools/leivo_animaatiot.gd).
+static func build_library(kind: String, model: Node3D, sk: Skeleton3D, base: AnimationLibrary) -> AnimationLibrary:
 	_load_source()
 	var skpath := str(model.get_path_to(sk))
 	var n := sk.get_bone_count()

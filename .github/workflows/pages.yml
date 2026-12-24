@@ -60,6 +60,13 @@ jobs:
         # Selainpaketti lukee maasto- ja puudatan zstd-pakattuina (raakatiedostot jätetään exportista pois, n. -4 Mt).
         run: ~/godot/godot --headless --path . -s tools/pakkaa_kartta.gd
 
+      - name: Animaatiokirjastot valmiiksi
+        # Porukan rungot sovitettuina (n. 100 ms -> 9 ms tyyppiä kohden käynnistyksessä) ja julkaisutunniste,
+        # joka tyhjentää pelaajan vanhan animaatiovälimuistin.
+        run: |
+          ~/godot/godot --headless --path . -s tools/leivo_animaatiot.gd
+          test -s assets/characters/mpfb/animcache/avain.txt
+
       - name: Export
         run: |
           mkdir -p build/web

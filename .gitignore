@@ -6,3 +6,6 @@ build/
 
 # Karttadatan pakatut kopiot selainversioon (tools/pakkaa_kartta.gd, pages.yml)
 assets/map/*.zst
+
+# Selainversion valmiit animaatiokirjastot (tools/leivo_animaatiot.gd, pages.yml)
+assets/characters/mpfb/animcache/
