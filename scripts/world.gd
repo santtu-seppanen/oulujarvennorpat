@@ -153,11 +153,11 @@ static func _poly(pts: Array) -> PackedVector2Array:
 func _terrain_mat(sink: float) -> ShaderMaterial:
 	# Pintojen värit (a, b) ja kohinan mittakaava luokittain: FOREST, WATER(pohja), SAND, ROCK, BOG, FIELD, YARD,
 	# ROAD (tien piennar: ruohoista soraa, itse ajorata on road.gdshader), PATH, CLEARING, FILL, POND(pohja).
-	var a := PackedColorArray([Color(0.27, 0.31, 0.16), Color(0.52, 0.47, 0.34), Color(0.74, 0.67, 0.5),
+	var a := PackedColorArray([Color(0.24, 0.31, 0.13), Color(0.52, 0.47, 0.34), Color(0.74, 0.67, 0.5),
 		Color(0.44, 0.43, 0.41), Color(0.5, 0.46, 0.27), Color(0.47, 0.53, 0.25), Color(0.31, 0.47, 0.18),
 		Color(0.34, 0.34, 0.2), Color(0.42, 0.35, 0.25), Color(0.42, 0.38, 0.24), Color(0.56, 0.51, 0.42),
 		Color(0.24, 0.21, 0.14)])
-	var b := PackedColorArray([Color(0.4, 0.38, 0.22), Color(0.6, 0.55, 0.4), Color(0.84, 0.78, 0.6),
+	var b := PackedColorArray([Color(0.38, 0.4, 0.2), Color(0.6, 0.55, 0.4), Color(0.84, 0.78, 0.6),
 		Color(0.58, 0.56, 0.52), Color(0.4, 0.43, 0.23), Color(0.6, 0.6, 0.31), Color(0.4, 0.56, 0.24),
 		Color(0.42, 0.41, 0.26), Color(0.52, 0.44, 0.32), Color(0.53, 0.47, 0.3), Color(0.64, 0.6, 0.5),
 		Color(0.32, 0.28, 0.19)])
@@ -355,6 +355,7 @@ const ROOF_COLORS := [Color(0.18, 0.18, 0.19), Color(0.3, 0.12, 0.1), Color(0.25
 func _build_buildings() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0xFFFFFFFF)  # litteät normaalit: lautavuorauksen suunta pinnan normaalista (rakennus.gdshader)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 64432
 	var body := StaticBody3D.new()
@@ -374,9 +375,10 @@ func _build_buildings() -> void:
 			base = minf(base, Terrain.h(q.x, q.y))
 		var ridge: float = float(bd.h)
 		var walls_c: Array = WALL_COLORS.get(bd.kind, WALL_COLORS.shed)
-		var wall: Color = walls_c[rng.randi() % walls_c.size()]
-		var roof: Color = ROOF_COLORS[rng.randi() % ROOF_COLORS.size()]
-		var trim := Color(0.92, 0.9, 0.85) if bd.kind != "shed" else wall.darkened(0.2)
+		# Alfa valitsee pinnan (shaders/rakennus.gdshader): seinissä lautavuoraus, katoissa saumapelti.
+		var wall := Color(walls_c[rng.randi() % walls_c.size()], 0.75)
+		var roof := Color(ROOF_COLORS[rng.randi() % ROOF_COLORS.size()], 0.55)
+		var trim := Color(0.92, 0.9, 0.85) if bd.kind != "shed" else Color(wall.darkened(0.2), 1.0)
 		var eave := base + clampf(ridge - 1.6, 2.2, 3.4) if pts.size() == 4 else base + clampf(ridge, 2.2, 6.0)
 		# Seinät (sokkeli maan alle asti).
 		for k in pts.size():
@@ -386,6 +388,7 @@ func _build_buildings() -> void:
 				Vector3(a.x, eave, a.y), wall)
 			if bd.kind != "shed":
 				_windows(st, a, b, base, eave, trim)
+				_corner_boards(st, a, b, base, eave, trim)
 		if pts.size() == 4:
 			_gable_roof(st, pts, eave, base + maxf(ridge, eave - base + 0.8), roof, wall)
 		else:
@@ -406,11 +409,7 @@ func _build_buildings() -> void:
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.85
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED  # seinien kiertosuunta vaihtelee pohjapiirroksen mukaan
-	mi.material_override = mat
+	mi.material_override = B.rakennus_vcol_mat()  # cull_disabled: seinien kiertosuunta vaihtelee pohjapiirroksen mukaan
 	add_child(mi)
 	add_child(body)
 
@@ -440,6 +439,20 @@ func _windows(st: SurfaceTool, a: Vector2, b: Vector2, base: float, eave: float,
 			var shrink: float = 0.62 - hw
 			_quad(st, Vector3(p0.x, y0 + shrink, p0.y), Vector3(p1.x, y0 + shrink, p1.y),
 				Vector3(p1.x, y1 - shrink, p1.y), Vector3(p0.x, y1 - shrink, p0.y), frame[1])
+
+
+## Valkoiset nurkkalaudat seinän molempiin päihin (suomalaisen mökin tapaan), hieman irti seinästä.
+func _corner_boards(st: SurfaceTool, a: Vector2, b: Vector2, base: float, eave: float, trim: Color) -> void:
+	var length := a.distance_to(b)
+	if length < 0.6:
+		return
+	var dir := (b - a) / length
+	var out := Vector2(dir.y, -dir.x) * 0.03
+	for end: Array in [[a, dir], [b, -dir]]:
+		var p0: Vector2 = end[0] + out
+		var p1: Vector2 = end[0] + (end[1] as Vector2) * 0.15 + out
+		_quad(st, Vector3(p0.x, base - 0.3, p0.y), Vector3(p1.x, base - 0.3, p1.y), Vector3(p1.x, eave, p1.y),
+			Vector3(p0.x, eave, p0.y), trim)
 
 
 ## Harjakatto suorakaiteen pitkän sivun suuntaan, räystäät 0,4 m yli, päädyt seinän värisinä.

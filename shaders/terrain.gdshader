@@ -100,6 +100,13 @@ void fragment() {
 	int k = surface(p + jit);
 	float fine;
 	vec3 col = surf_col(k, p, fine);
+	if (k == 0) {
+		// Kuiva mäntykangas (Kainuu): vaaleita jäkäläläikkiä sammaleen ja varvikon seassa, reunat rakeisina.
+		float lp = texture(noise_tex, p * 0.3 + vec2(0.21, 0.57)).r * 0.6 + texture(noise_tex, p * 1.4).r * 0.4;
+		float lich = smoothstep(0.5, 0.66, lp + (fine - 0.5) * 0.3);
+		vec3 lichen = vec3(0.33, 0.33, 0.22) * (0.8 + fine * 0.4);
+		col = mix(col, lichen, lich * 0.5);
+	}
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float slope = 1.0 - wn.y;
 	if (k != 1 && k != 11) {

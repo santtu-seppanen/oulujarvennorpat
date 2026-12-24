@@ -383,7 +383,7 @@ func _make_meshes() -> void:
 	var card := "res://shaders/tree_card.gdshader"
 	# Lajikohtaiset värit ja viitemitat (malli tehty pituudelle ref_h ja latvuksen säteelle ref_r).
 	var spec := {
-		PINE: {"h": 10.5, "r": 2.0, "crown": Color(0.24, 0.38, 0.18), "trunk": Color(0.4, 0.3, 0.22)},
+		PINE: {"h": 10.5, "r": 2.0, "crown": Color(0.24, 0.38, 0.18), "trunk": Color(0.38, 0.32, 0.27)},
 		SPRUCE: {"h": 8.6, "r": 2.2, "crown": Color(0.16, 0.3, 0.16), "trunk": Color(0.32, 0.24, 0.17)},
 		BIRCH: {"h": 8.2, "r": 1.9, "crown": Color(0.42, 0.6, 0.25), "trunk": Color.WHITE},
 		ASPEN: {"h": 8.2, "r": 1.9, "crown": Color(0.36, 0.52, 0.22), "trunk": Color(0.55, 0.58, 0.5)},

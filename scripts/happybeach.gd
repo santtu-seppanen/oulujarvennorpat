@@ -304,11 +304,19 @@ func _box(c: Vector3, size: Vector3, color: Color, collide := true) -> void:
 	B.box(_root, Vector3(size.x, size.y, size.z), P(c.x, c.y, c.z), color, collide)
 
 
-## Harjakatto: pituus ridge harjan suuntaan, leveys span, korkeus rise; harja a-suunnassa (along_a) tai b:n.
+## Lautavuorattu seinämassa (shaders/rakennus.gdshader): kuten _box, mutta pystylaudoitus ja peiterimat.
+func _wall(c: Vector3, size: Vector3, color: Color) -> void:
+	var n := B.box(_root, size, P(c.x, c.y, c.z), color, true)
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = B.clad_mat(color)
+
+
+## Harjakatto (saumapelti): pituus ridge harjan suuntaan, leveys span, korkeus rise; harja a-suunnassa (along_a) tai b:n.
 func _roof(c: Vector3, span: float, ridge: float, rise: float, color: Color, along_a: bool) -> MeshInstance3D:
 	var pm := PrismMesh.new()
 	pm.size = Vector3(span, rise, ridge)
 	var mi := B.mesh(_root, pm, P(c.x, c.y, c.z), color)
+	mi.material_override = B.seam_mat(color)
 	if along_a:
 		mi.rotation.y = PI * 0.5
 	return mi
@@ -600,21 +608,18 @@ func place_sinikka(dancing: bool) -> void:
 func _main_building() -> void:
 	# Oikean rakennuksen mukaan: harmaa pystypaneeli, matala vaalea peltikatto, valkoinen suippo torni, lippusalot ja
 	# antenni, ramppi kaiteineen sekä pyöreä kyltti.
-	_box(Vector3(-4.0, 1.5, 12.5), Vector3(14.0, 3.0, 7.0), GREY)
-	for a: float in range(-10, 3, 1):  # pystylaudoituksen saumat
-		_box(Vector3(float(a) - 0.5, 1.5, 16.02), Vector3(0.03, 3.0, 0.02), GREY.darkened(0.25), false)
-		_box(Vector3(float(a) - 0.5, 1.5, 8.98), Vector3(0.03, 3.0, 0.02), GREY.darkened(0.25), false)
+	_wall(Vector3(-4.0, 1.5, 12.5), Vector3(14.0, 3.0, 7.0), GREY)
 	_box(Vector3(-4.0, 3.02, 12.5), Vector3(14.3, 0.08, 7.3), Color.WHITE, false)
 	_roof(Vector3(-4.0, 3.75, 12.5), 8.0, 14.8, 1.5, METAL, true)
 	# Matala sivusiipi länsipäässä oman pulpettikattonsa alla ja korkea etuosa (päätykolmio sisäänkäynnin yllä).
-	_box(Vector3(-12.2, 1.25, 12.5), Vector3(3.4, 2.5, 6.0), GREY.lightened(0.05))
+	_wall(Vector3(-12.2, 1.25, 12.5), Vector3(3.4, 2.5, 6.0), GREY.lightened(0.05))
 	_roof(Vector3(-12.2, 2.95, 12.5), 6.2, 3.8, 0.9, METAL, true)
 	_box(Vector3(-4.0, 3.6, 16.04), Vector3(4.2, 0.9, 0.06), GREY, false)  # päätykolmion etulevy
 	var gable := PrismMesh.new()
 	gable.size = Vector3(4.4, 1.3, 0.3)
-	B.mesh(_root, gable, P(-4.0, 3.75, 16.15), GREY)
+	B.mesh(_root, gable, P(-4.0, 3.75, 16.15), GREY).material_override = B.clad_mat(GREY)
 	# Valkoinen suippo torni itäpäässä: harmaa runko, ikkunarivi ja pyramidikatto.
-	_box(Vector3(2.4, 3.2, 15.2), Vector3(2.0, 6.4, 2.0), GREY.lightened(0.04))
+	_wall(Vector3(2.4, 3.2, 15.2), Vector3(2.0, 6.4, 2.0), GREY.lightened(0.04))
 	_box(Vector3(2.4, 4.6, 14.17), Vector3(0.9, 0.5, 0.05), GLASS, false)
 	var spire := CylinderMesh.new()
 	spire.top_radius = 0.0
@@ -1055,7 +1060,7 @@ func _picnic(a: float, b: float) -> void:
 
 ## Kioski ja vastaanotto parkkipaikan vieressä.
 func _kiosk() -> void:
-	_box(Vector3(-14.0, 1.35, 4.0), Vector3(3.6, 2.7, 3.2), Color(0.1, 0.55, 0.6))
+	_wall(Vector3(-14.0, 1.35, 4.0), Vector3(3.6, 2.7, 3.2), Color(0.1, 0.55, 0.6))
 	_roof(Vector3(-14.0, 3.2, 4.0), 3.6, 4.2, 0.9, ROOF, false)
 	_box(Vector3(-14.0, 1.5, 2.37), Vector3(1.8, 1.1, 0.06), GLASS, false)  # myyntiluukku parkkipaikalle
 	_box(Vector3(-14.0, 0.95, 2.2), Vector3(2.2, 0.06, 0.45), WOOD, false)
@@ -1066,7 +1071,7 @@ func _kiosk() -> void:
 
 ## Punamullattu mökki (4,2 x 3,6) valkoisin nurkin, ovi ja ikkuna a-suuntaan (itään).
 func _cabin(a: float, b: float) -> void:
-	_box(Vector3(a, 1.2, b), Vector3(4.2, 2.4, 3.6), RED)
+	_wall(Vector3(a, 1.2, b), Vector3(4.2, 2.4, 3.6), RED)
 	_box(Vector3(a, 2.42, b), Vector3(4.4, 0.08, 3.8), Color.WHITE, false)
 	_roof(Vector3(a, 3.1, b), 4.6, 4.4, 1.3, ROOF.darkened(0.2), true)
 	for s: float in [-1.0, 1.0]:

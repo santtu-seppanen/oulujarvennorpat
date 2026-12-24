@@ -46,7 +46,9 @@ void fragment() {
 	} else if (foliage) {
 		c *= (0.7 + n * 0.6) * (1.0 + tint * 0.35);
 	} else {
-		c *= 0.8 + n * 0.4;
+		// Kaarna: pystysuuntaiset uurteet (männyn tyvellä paksu laattakaarna), sävy vaihtelee.
+		float f = texture(noise_tex, vec2((wpos.x + wpos.z) * 2.6, wpos.y * 0.35)).r;
+		c *= (0.8 + n * 0.4) * mix(0.55, 1.08, smoothstep(0.3, 0.55, f));
 	}
 	ALBEDO = c;
 	ROUGHNESS = 0.9;

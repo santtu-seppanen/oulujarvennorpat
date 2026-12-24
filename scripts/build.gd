@@ -44,6 +44,28 @@ static func mat(color: Color) -> StandardMaterial3D:
 	return m
 
 
+## Rakennuksen pinnat (shaders/rakennus.gdshader): pystylautavuoraus ja saumapeltikatto värillä, jaettu värikohtaisesti.
+static func clad_mat(color: Color) -> ShaderMaterial:
+	return _rakennus_mat(color, 0.75)
+
+
+static func seam_mat(color: Color) -> ShaderMaterial:
+	return _rakennus_mat(color, 0.55)
+
+
+## Verteksivärillinen rakennusverkko: materiaali alfasta (0,75 lautavuoraus, 0,55 saumapelti, 1 tasainen).
+static func rakennus_vcol_mat() -> ShaderMaterial:
+	return _rakennus_mat(Color.WHITE, -1.0)
+
+
+static func _rakennus_mat(color: Color, kind: float) -> ShaderMaterial:
+	var key := "rakennus/%s/%s" % [color.to_html(), kind]
+	if not _mats.has(key):
+		# Väri lineaarisena kuten mat(): tint on source_color, joten annetaan sRGB-arvo.
+		_mats[key] = shader_mat("res://shaders/rakennus.gdshader", {"tint": color, "kind": kind})
+	return _mats[key]
+
+
 ## Materiaali, joka käyttää verteksiväriä (yhdistetyt meshit, MultiMeshit).
 static func vcol_mat() -> StandardMaterial3D:
 	if not _mats.has("vcol"):
