@@ -139,7 +139,7 @@ func _setup_mpfb(look: Dictionary) -> void:
 			(gi as GeometryInstance3D).visibility_range_end = [60.0, 90.0][q]
 	anim = AnimationPlayer.new()
 	model.add_child(anim)
-	anim.add_animation_library("", Mpfb.library(kind, model, skeleton, _library()))
+	anim.add_animation_library("", Mpfb.library(kind, model, skeleton, _library))
 	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	play("Idle", 0.0)
 	anim.seek(randf() * 2.0, true)

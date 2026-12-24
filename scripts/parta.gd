@@ -5,6 +5,7 @@ extends RefCounted
 ## Parta peittää leuan, posket poskipäiden alapuolelta (raja nousee korvaa kohti pulisongeiksi), viikset ja kurkun
 ## leuan alla; huulet jäävät paljaiksi.
 const Lukko := preload("res://scripts/lukko.gd")
+const Mpfb := preload("res://scripts/mpfb_rig.gd")
 
 const MOUTH := 0.183  # suun keskiviiva päälaesta
 const LIP_H := 0.014  # huulten puolikorkeus (viiksistä leukakuoppaan)
@@ -20,6 +21,10 @@ static var _masks := {}
 static func mask(kind: String, mi: MeshInstance3D) -> ImageTexture:
 	if Lukko.on(_masks, kind):
 		return Lukko.hae(_masks, kind)
+	var valmis := Mpfb.cached_texture(kind, "parta")
+	if valmis != null:
+		Lukko.aseta(_masks, kind, valmis)
+		return valmis
 	var a: Array = mi.mesh.surface_get_arrays(0)
 	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
@@ -62,6 +67,7 @@ static func mask(kind: String, mi: MeshInstance3D) -> ImageTexture:
 				if d > img.get_pixel(x, y).r:
 					img.set_pixel(x, y, Color(d, d, d))
 	var tex := ImageTexture.create_from_image(img)
+	Mpfb.store_texture(kind, "parta", tex)
 	Lukko.aseta(_masks, kind, tex)
 	return tex
 

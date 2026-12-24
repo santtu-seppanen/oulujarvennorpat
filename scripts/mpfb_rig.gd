@@ -442,6 +442,10 @@ static var _tone := {}
 static func foot_tone(kind: String, mi: MeshInstance3D) -> ImageTexture:
 	if Lukko.on(_tone, kind):
 		return Lukko.hae(_tone, kind)
+	var valmis := cached_texture(kind, "jalat")
+	if valmis != null:
+		Lukko.aseta(_tone, kind, valmis)
+		return valmis
 	var ex := extras(kind)
 	if not ex.has("Feet"):
 		Lukko.aseta(_tone, kind, null)
@@ -523,6 +527,7 @@ static func foot_tone(kind: String, mi: MeshInstance3D) -> ImageTexture:
 				var f := fac[i0] * b0 + fac[i1] * b1 + fac[i2] * b2
 				img.set_pixel(x, y, Color(f.x, f.y, f.z))
 	var tex := ImageTexture.create_from_image(img)
+	store_texture(kind, "jalat", tex)
 	Lukko.aseta(_tone, kind, tex)
 	return tex
 
@@ -533,6 +538,10 @@ const VULVA_W := 0.052  # häpyn b-kanavan x-alue (m): b = 0,5 + x / VULVA_W (sh
 static func hair_mask(kind: String, mi: MeshInstance3D) -> ImageTexture:
 	if Lukko.on(_hair, kind):
 		return Lukko.hae(_hair, kind)
+	var valmis := cached_texture(kind, "karvat")
+	if valmis != null:
+		Lukko.aseta(_hair, kind, valmis)
+		return valmis
 	var a: Array = mi.mesh.surface_get_arrays(0)
 	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
@@ -655,6 +664,7 @@ static func hair_mask(kind: String, mi: MeshInstance3D) -> ImageTexture:
 				var va := c.a > old.a
 				img.set_pixel(x, y, Color(maxf(old.r, c.r), maxf(old.g, c.g), c.b if va else old.b, c.a if va else old.a))
 	var tex := ImageTexture.create_from_image(img)
+	store_texture(kind, "karvat", tex)
 	Lukko.aseta(_hair, kind, tex)
 	return tex
 
@@ -774,6 +784,32 @@ static func _cache_key() -> String:
 	return _lib_key
 
 
+## Runkokohtaiset maskit (karvat, jalkojen sävy, parta: rasterointi GDScriptillä n. 20-80 ms kukin) samaan välimuistiin
+## PNG-tavuina (.kuva: ei tuoda editorissa tekstuuriksi, ja pakattuna vain murto-osa raakakuvasta).
+static func cached_texture(kind: String, what: String) -> ImageTexture:
+	if _cache_key() == "":
+		return null
+	for dir: String in [LIB_BAKED, LIB_USER]:
+		var bytes := FileAccess.get_file_as_bytes("%s%s_%s.kuva" % [dir, kind, what])
+		if bytes.is_empty():
+			continue
+		var img := Image.new()
+		if img.load_png_from_buffer(bytes) == OK:
+			return ImageTexture.create_from_image(img)
+	return null
+
+
+## dir "" = pelaajan välimuisti (vain jos välimuisti on käytössä); leivonta antaa LIB_BAKED.
+static func store_texture(kind: String, what: String, tex: ImageTexture, dir := "") -> void:
+	if dir == "":
+		if _cache_key() == "":
+			return
+		dir = LIB_USER
+	var f := FileAccess.open("%s%s_%s.kuva" % [dir, kind, what], FileAccess.WRITE)
+	if f != null:
+		f.store_buffer(tex.get_image().save_png_to_buffer())
+
+
 static func _cached_library(kind: String) -> AnimationLibrary:
 	for dir: String in [LIB_BAKED, LIB_USER]:
 		var path := dir + _lib_file(kind)
@@ -784,17 +820,18 @@ static func _cached_library(kind: String) -> AnimationLibrary:
 	return null
 
 
-## UAL-animaatiot sovitettuna tämän tyypin luurankoon (kerran per tyyppi; välimuistista, jos on).
-static func library(kind: String, model: Node3D, sk: Skeleton3D, base: AnimationLibrary) -> AnimationLibrary:
+## UAL-animaatiot sovitettuna tämän tyypin luurankoon (kerran per tyyppi; välimuistista, jos on). base palauttaa
+## lähdekirjaston; sitä kutsutaan vain sovitettaessa (lataus ja kopiointi n. 20 ms).
+static func library(kind: String, model: Node3D, sk: Skeleton3D, base: Callable) -> AnimationLibrary:
 	if Lukko.on(_libs, kind):
 		return Lukko.hae(_libs, kind)
 	if _cache_key() == "":
-		return build_library(kind, model, sk, base)
+		return build_library(kind, model, sk, base.call())
 	var cached := _cached_library(kind)
 	if cached != null:
 		Lukko.aseta(_libs, kind, cached)
 		return cached
-	var lib := build_library(kind, model, sk, base)
+	var lib := build_library(kind, model, sk, base.call())
 	compress_library(lib)
 	ResourceSaver.save(lib, LIB_USER + _lib_file(kind))
 	return lib
