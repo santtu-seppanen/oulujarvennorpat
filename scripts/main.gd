@@ -3,6 +3,7 @@ extends Node3D
 ## (on_foot.gd), HUD:n (kompassi, tutka, sijainti ja kunto), kartan (M) ja valikot. Aloituspaikka
 ## 64.432089 N, 26.886448 E, Äpätti, Vaala.
 
+const Latausaika := preload("res://scripts/latausaika.gd")
 const B := preload("res://scripts/build.gd")
 const Terrain := preload("res://scripts/terrain.gd")
 const World := preload("res://scripts/world.gd")
@@ -161,6 +162,7 @@ var _prompt: Label
 
 
 func _ready() -> void:
+	Latausaika.merkitse("main alkaa")
 	_setup_input()
 	_setup_environment()
 	world = World.new()
@@ -178,6 +180,7 @@ func _ready() -> void:
 		b.rotation.y = randf() * TAU
 		crew.append(b)
 		crew_modes.append("")
+	Latausaika.merkitse("porukka")
 	player = crew[0]
 	boat = Kumivene.new()
 	add_child(boat)
@@ -311,6 +314,8 @@ func _ready() -> void:
 	add_child(_menu)
 	Settings.changed.connect(_apply_settings)
 	_apply_settings()
+	Latausaika.merkitse("main valmis")
+	get_tree().process_frame.connect(func() -> void: Latausaika.merkitse("ensimmäinen ruutu"), CONNECT_ONE_SHOT)
 	if skip_menu:
 		skip_menu = false
 		_start_play()

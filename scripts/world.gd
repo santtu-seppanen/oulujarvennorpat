@@ -8,6 +8,7 @@ extends Node3D
 ## Tarkka maasto 2 x 2 km (2 m ruutu) on kävelyaluetta; kaukomaasto 10 x 10 km (16 m) ja järvenselkä
 ## horisonttiin asti näkyvät ympärillä.
 
+const Latausaika := preload("res://scripts/latausaika.gd")
 const B := preload("res://scripts/build.gd")
 const Terrain := preload("res://scripts/terrain.gd")
 const Trees := preload("res://scripts/trees.gd")
@@ -45,6 +46,7 @@ var _t_last := 0
 
 ## Käynnistyksen vaiheiden kestot (godot ... -- --ajastus).
 func _ajastus(label: String) -> void:
+	Latausaika.merkitse("maailma: " + label)
 	if not "--ajastus" in OS.get_cmdline_user_args():
 		return
 	var now := Time.get_ticks_msec()
@@ -53,6 +55,7 @@ func _ajastus(label: String) -> void:
 
 
 func _ready() -> void:
+	Latausaika.merkitse("maailma alkaa")
 	_t_last = Time.get_ticks_msec()
 	Terrain.ensure()
 	_ajastus("maasto")

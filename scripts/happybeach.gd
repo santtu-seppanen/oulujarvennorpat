@@ -11,6 +11,7 @@ extends Node3D
 ## (järvelle), y on alueen tasosta (pad_y) ylöspäin. Ks. Reitti.cw ja Reitti.wc.
 
 const B := preload("res://scripts/build.gd")
+const Latausaika := preload("res://scripts/latausaika.gd")
 const Looks := preload("res://scripts/looks.gd")
 const Terrain := preload("res://scripts/terrain.gd")
 const Reitti := preload("res://scripts/reitti.gd")
@@ -224,7 +225,9 @@ func ensure_built() -> void:
 
 func _step() -> void:
 	var f: Callable = _steps.pop_front()
+	var t := Time.get_ticks_usec()
 	f.call()
+	Latausaika.merkitse("Happy Beach -vaihe %d ms" % ((Time.get_ticks_usec() - t) / 1000))
 	if _steps.is_empty():
 		built = true
 
