@@ -27,6 +27,7 @@ static func valmis() -> bool:
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS  # päävalikko pysäyttää puun; lataus etenee silti
 	if valmis() or not OS.has_feature("web"):
 		return
 	_http = HTTPRequest.new()
