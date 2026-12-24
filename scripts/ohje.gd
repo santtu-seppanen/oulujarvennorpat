@@ -82,7 +82,7 @@ Oikein: kiila. Väärin: vuoro siirtyy. Pikkuvirheet sallitaan.
 Löydä Afrikan tähti kiekoista ja vie se ensimmäisenä Tangeriin tai Kairoon.
 
 [color=#ffd23a][b]Ohjaus[/b][/color]
-Vuorolla valitse ([b]↑ ↓[/b], [b]E[/b], numero tai klikkaus): [i]Heitä noppa[/i], [i]Lennä[/i] (300 £) tai [i]Osta kiekko[/i] (100 £)
+Vuorolla valitse ([b]↑ ↓[/b] ja [b]E[/b] tai klikkaus): [i]Heitä noppa[/i], [i]Lennä[/i] (300 £) tai [i]Osta kiekko[/i] (100 £)
 Meritie 100 £. Aloitusraha 300 £.
 Kiekot: topaasi +300 · smaragdi +600 · rubiini +1000 · rosvo vie kaiken · hevosenkenkä · tähti
 Kapkaupunki +500 ensimmäiselle · Accra tuplaa jalokiven · Lagos: myrsky · Pyhä Helena ja Sahara: vapaa nopalla 1–2

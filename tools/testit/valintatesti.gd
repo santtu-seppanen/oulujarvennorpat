@@ -50,13 +50,13 @@ func _process(_d: float) -> bool:
 		0:
 			main.sun.t_utc = main.sun._local_to_utc(2026, 7, 11, 21, 0)
 			main.sun._update(true)
-			# Yhteinen valintalogiikka: ylös/alas kiertää, numero valitsee ja vahvistaa.
-			check(Ui.pick_key(_key(KEY_3), 0, 5) == {"sel": 2, "confirm": true}, "numero 3 valitsee ja vahvistaa")
-			check(Ui.pick_key(_key(KEY_9), 0, 5).is_empty(), "numero yli listan ei tee mitään")
+			# Yhteinen valintalogiikka: ylös/alas kiertää, numeroilla ei pikavalintaa (listoissa voi olla yli 9 riviä).
+			check(Ui.pick_key(_key(KEY_3), 0, 5).is_empty(), "numero ei valitse")
+			check(Ui.pick_key(_key(KEY_DOWN), 0, 12).get("sel", -1) == 1 and Ui.pick_key(_key(KEY_UP), 0, 12).get("sel", -1) == 11, "nuolet valitsevat pitkässäkin listassa")
 			check(Ui.pick_key(_key(KEY_S), 4, 5).get("sel", -1) == 0, "alas kiertää alkuun")
 			check(Ui.pick_key(_key(KEY_W), 0, 5).get("sel", -1) == 4, "ylös kiertää loppuun")
 			check(Ui.pick_key(_key(KEY_D), 1, 5).get("sel", -1) == 2 and Ui.pick_key(_key(KEY_A), 1, 5).get("sel", -1) == 0, "A/D kuten W/S")
-			check(Ui.choice_text(1, "Kahvi", true) == "> 2. Kahvi" and Ui.choice_text(0, "Olut", false) == "   1. Olut", "valintarivin muoto")
+			check(Ui.choice_text(1, "Kahvi", true) == "▸ Kahvi" and Ui.choice_text(0, "Olut", false) == "   Olut", "valintarivin muoto ilman numeroa")
 			# Pajatso: ohje ei aukea itsestään, J avaa ja sulkee.
 			_at("pajatso")
 			main.start_activity("baari")
@@ -85,11 +85,13 @@ func _process(_d: float) -> bool:
 			check(b.keeps_arrows(), "nuolet kuuluvat listalle")
 			b._unhandled_input(_key(KEY_S))
 			check(b._sel == 1, "alas siirtää valintaa")
-			check(str(b._choices[1][0].text).begins_with("> 2."), "korostettu rivi: %s" % b._choices[1][0].text)
-			var before: float = main.player.promille
+			check(str(b._choices[1][0].text).begins_with("▸ "), "korostettu rivi: %s" % b._choices[1][0].text)
 			b._unhandled_input(_key(KEY_1))
-			check(main.player.promille > before and b._sel == 0, "numero 1 tilaa heti (olut)")
+			check(b._sel == 1, "numero ei valitse")
+			b._unhandled_input(_key(KEY_W))
+			var before: float = main.player.promille
 			b.act()
+			check(main.player.promille > before and b._sel == 0, "E tilaa korostetun (olut)")
 			check(main.activity == "baari", "E vahvistaa korostetun rivin eikä lopeta")
 			b._sel = b._choices.size() - 1
 			b.act()

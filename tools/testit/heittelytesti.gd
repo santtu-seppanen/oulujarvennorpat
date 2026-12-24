@@ -94,7 +94,9 @@ func _process(delta: float) -> bool:
 		2:
 			if t > 0.3:
 				shot("0_valinta")
-				_key(KEY_2 if kind == "frisbee" else KEY_1)
+				if kind == "frisbee":
+					_key(KEY_DOWN)
+				_key(KEY_E)
 				next()
 		3:
 			if t > 0.3:

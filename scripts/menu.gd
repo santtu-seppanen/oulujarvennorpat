@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Alkuvalikko, taukovalikko (Esc) ja asetukset: grafiikka, ääni, ohjaus. Ohjeet ja tekijät.
 ## Peli on pysäytetty valikon ollessa auki; alkuvalikon taustalla kamera kiertää aloituspaikkaa.
 
+const Ui := preload("res://scripts/ui.gd")
 const YELLOW := Color(1.0, 0.8, 0.1)
 const CONTROLS := """JALAN
 W / S	kävele eteen / taakse
@@ -70,8 +71,12 @@ func _process(delta: float) -> void:
 		_cam_t += delta
 		var c: Vector3 = game.start_position()
 		var a := _cam_t * 0.05
-		_menu_cam.global_position = c + Vector3(cos(a) * 60.0, 22.0, sin(a) * 60.0)
+		_menu_cam.global_position = c + Vector3(cos(a) * 85.0, 42.0, sin(a) * 85.0)  # latvusten yläpuolella
 		_menu_cam.look_at(c + Vector3(0, 2.0, 0), Vector3.UP)
+		# Peli on valikon ajan pysäytetty (main._process ei aja): puut ja niiden LOD-silmä kameran ympärille täältä.
+		RenderingServer.global_shader_parameter_set("lod_eye", _menu_cam.global_position)
+		if game.world != null and game.world.trees != null:
+			game.world.trees.update_around(c)
 
 
 # --- Näkymät -------------------------------------------------------------------
@@ -416,14 +421,7 @@ func _button(text: String, cb: Callable) -> void:
 	b.text = text
 	b.custom_minimum_size = Vector2(320, 46)
 	b.add_theme_font_size_override("font_size", 22)
-	for st in ["normal", "hover", "pressed", "focus"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = {"normal": Color(0.18, 0.16, 0.2), "hover": Color(0.85, 0.35, 0.05), "pressed": Color(1.0, 0.45, 0.1),
-			"focus": Color(0.18, 0.16, 0.2)}[st]
-		sb.border_color = YELLOW if st == "focus" else Color(0.4, 0.35, 0.3)
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(4)
-		b.add_theme_stylebox_override(st, sb)
+	Ui.style(b)  # sama tyyli kuin pelin valintalistoissa
 	b.pressed.connect(cb)
 	_box.add_child(b)
 	if _box.get_child_count() <= 3:

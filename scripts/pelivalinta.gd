@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Pallopelin valinta (main.gd): ylämökin edessä E = pelaa ja valitaan Spartan pinkiponki tai majavapallo, vedessä
-## amerikanpallo tai frisbee. Valintalista kuten baarissa (ui.gd pick_key): ↑/↓ tai W/S valitsee, 1–9 valitsee ja
+## amerikanpallo tai frisbee. Valintalista kuten baarissa (ui.gd pick_key): ↑/↓ tai W/S valitsee,
 ## vahvistaa heti, E vahvistaa, klikkaus vahvistaa, F / Esc sulkee. Valittu peli: game.play_ballgame(peli).
 
 const Ui := preload("res://scripts/ui.gd")

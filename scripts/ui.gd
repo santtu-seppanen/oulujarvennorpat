@@ -55,29 +55,49 @@ static func button(parent: Node, text: String, cb: Callable) -> Button:
 	b.custom_minimum_size = Vector2(180, 38)
 	b.add_theme_font_size_override("font_size", 18)
 	b.focus_mode = Control.FOCUS_NONE
-	for st in ["normal", "hover", "pressed", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = {"normal": Color(0.18, 0.16, 0.2), "hover": Color(0.85, 0.35, 0.05),
-			"pressed": Color(1.0, 0.45, 0.1), "disabled": Color(0.12, 0.11, 0.13)}[st]
-		sb.border_color = Color(0.4, 0.35, 0.3)
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(4)
-		b.add_theme_stylebox_override(st, sb)
+	style(b)
 	b.pressed.connect(cb)
 	parent.add_child(b)
 	return b
 
 
-## --- Valintalistojen yhteinen logiikka (Afrikan tähti, Muistatko kun, lautapelivalikko, karaoke, baarin valikot) ---
-## ↑ / W / ← / A: edellinen, ↓ / S / → / D: seuraava (kiertää ympäri); 1–9: valitsee ja vahvistaa heti;
-## E vahvistaa korostetun (peli kutsuu act()) ja klikkaus vahvistaa; F / Esc poistuu. Korostettu rivi: "> n. teksti".
+## Napin tyyli kuten paneeleissa: tumma pohja ohuella reunalla; valittu (selected, focus) ja hiiren osoittama
+## keltaisella reunalla ja keltaisella tekstillä, painettu keltainen pohja tummalla tekstillä.
+static func style(b: Button, selected := false) -> void:
+	var normal := _box(Color(0.12, 0.11, 0.14, 0.92), Color(0.34, 0.3, 0.26), 1)
+	var lit := _box(Color(0.22, 0.18, 0.1, 0.95), YELLOW, 2)
+	b.add_theme_stylebox_override("normal", lit if selected else normal)
+	b.add_theme_stylebox_override("hover", lit)
+	b.add_theme_stylebox_override("focus", _box(Color(0, 0, 0, 0), YELLOW, 2))
+	b.add_theme_stylebox_override("pressed", _box(YELLOW.darkened(0.1), YELLOW, 2))
+	b.add_theme_stylebox_override("disabled", _box(Color(0.08, 0.07, 0.09, 0.85), Color(0.22, 0.2, 0.18), 1))
+	b.add_theme_color_override("font_color", YELLOW if selected else Color(0.93, 0.92, 0.9))
+	b.add_theme_color_override("font_hover_color", YELLOW)
+	b.add_theme_color_override("font_focus_color", YELLOW)
+	b.add_theme_color_override("font_pressed_color", Color(0.1, 0.08, 0.06))
+	b.add_theme_color_override("font_outline_color", Color.BLACK)
+	b.add_theme_constant_override("outline_size", 4)
+
+
+static func _box(bg: Color, border: Color, w: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(w)
+	sb.set_corner_radius_all(4)
+	for side in ["left", "right"]:
+		sb.set("content_margin_" + side, 12)
+	return sb
+
+
+## --- Valintalistojen yhteinen logiikka (Afrikan tähti, Muistatko kun, lautapelivalikko, karaoke, baarin valikot,
+## pelivalinta) ---
+## ↑ / W / ← / A: edellinen, ↓ / S / → / D: seuraava (kiertää ympäri). E vahvistaa korostetun (peli kutsuu act())
+## ja klikkaus vahvistaa; F / Esc poistuu. Ei numeropikavalintoja: listoissa voi olla yli yhdeksän riviä.
 ## Palauttaa {"sel": uusi valinta, "confirm": bool} tai tyhjän, jos näppäin ei kuulu valintaan.
 static func pick_key(event: InputEvent, sel: int, n: int) -> Dictionary:
 	if n <= 0 or not (event is InputEventKey) or not event.pressed or event.echo:
 		return {}
-	var k: int = event.physical_keycode - KEY_1
-	if k >= 0 and k < mini(n, 9):
-		return {"sel": k, "confirm": true}
 	if event.is_action_pressed("forward") or event.is_action_pressed("left"):
 		return {"sel": (sel + n - 1) % n, "confirm": false}
 	if event.is_action_pressed("back") or event.is_action_pressed("right"):
@@ -85,19 +105,14 @@ static func pick_key(event: InputEvent, sel: int, n: int) -> Dictionary:
 	return {}
 
 
-## Valintarivin teksti: korostetulla "> ", muilla sisennys; numero kertoo pikavalintanäppäimen.
-static func choice_text(i: int, text: String, selected: bool) -> String:
-	return "%s%d. %s" % ["> " if selected else "   ", i + 1, text]
+## Valintarivin teksti: korostetulla nuoli, muilla sisennys (ei numerointia).
+static func choice_text(_i: int, text: String, selected: bool) -> String:
+	return ("▸ " if selected else "   ") + text
 
 
-## Korostaa valitun napin (sama väri kuin hiiren osoittama), muut normaaleiksi.
+## Korostaa valitun napin (sama kuin hiiren osoittama), muut normaaleiksi.
 static func mark(b: Button, selected: bool) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.85, 0.35, 0.05) if selected else Color(0.18, 0.16, 0.2)
-	sb.border_color = YELLOW if selected else Color(0.4, 0.35, 0.3)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(4)
-	b.add_theme_stylebox_override("normal", sb)
+	style(b, selected)
 
 
 ## Vaakapalkki vyöhykkeineen: zones = [[alku, loppu, väri], ...] välillä 0..1, osoitin kohdassa value.

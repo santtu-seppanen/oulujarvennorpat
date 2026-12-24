@@ -565,7 +565,7 @@ func _build() -> void:
 		Ui.button(_box, "Lopeta", func() -> void: game.end_activity())
 
 
-## Valintalistan rivi: nappi (klikkaus vahvistaa), numero pikavalintana. Logiikka on ui.gd:n pick_key kaikissa listoissa.
+## Valintalistan rivi: nappi (klikkaus vahvistaa), ↑/↓ valitsee. Logiikka on ui.gd:n pick_key kaikissa listoissa.
 func _choice(text: String, cb: Callable) -> void:
 	var idx := _choices.size()
 	var b := Ui.button(_box, "", func() -> void:
