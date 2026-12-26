@@ -304,7 +304,7 @@ func _double_bed() -> void:
 		var x: float = lerpf(r[0], r[1], 0.27 + k * 0.46)
 		_bx(x - 0.28, x + 0.28, r[3] - 0.42, r[3] - 0.08, 0.46, 0.57, Color(0.95, 0.95, 0.97))  # tyyny
 		_slot(x, r[2] + 0.05, 0.6, length, -1.0)
-	_duvet((r[0] + r[1]) * 0.5, r[1] - r[0] + 0.08, r[3], r[2], Color(0.65, 0.12, 0.1), 0.66, true)
+	_duvet([lerpf(r[0], r[1], 0.27), lerpf(r[0], r[1], 0.73)], r[0] - 0.04, r[1] + 0.04, r[2], 1.0, 0.46, Color(0.65, 0.12, 0.1))
 
 
 ## Vaatekaappi metsän puoleista seinää vasten oven vasemmalla puolella (sohvan ja oven välissä): valkoiset ovet,
@@ -348,7 +348,7 @@ func _sofa_bed() -> void:
 	var x: float = (r[0] + 0.18 + r[1]) * 0.5
 	_bx(x - 0.28, x + 0.28, r[2] + 0.13, r[2] + 0.45, 0.42, 0.52, Color(0.95, 0.95, 0.97))  # tyyny
 	_slot(x, r[3] - 0.15, 0.56, r[3] - r[2] - 0.25)
-	_duvet(x, r[1] - r[0] - 0.16, r[2] + 0.12, r[3] - 0.12, Color(0.15, 0.3, 0.55))
+	_duvet([x], r[0] + 0.18, r[1] + 0.03, r[3] - 0.11, -1.0, 0.42, Color(0.15, 0.3, 0.55))
 	_teddy(_p(r[1] - 0.2, r[3] - 0.12, 0.7))
 
 
@@ -360,7 +360,7 @@ func _mattress() -> void:
 	_bx(-0.35, 0.35, -1.25, 0.55, 0.0, 0.03, Color(0.35, 0.4, 0.55))
 	_bx(-0.2, 0.2, -1.2, -0.9, 0.03, 0.1, Color(0.95, 0.95, 0.97))
 	_slot(0.0, 0.5, 0.17, 1.7)
-	_duvet(0.0, 0.76, -1.25, 0.55, Color(0.2, 0.5, 0.35), 0.3)  # korkeampi: koukistuva polvi ei nouse läpi
+	_duvet([0.0], -0.42, 0.42, 0.56, -1.0, 0.03, Color(0.2, 0.5, 0.35))
 	while get_child_count() > n0:
 		get_child(n0).reparent(_jukka_root, false)
 	_jukka_root.visible = false
@@ -396,34 +396,57 @@ func _slot(x: float, v_foot: float, y: float, length: float, hd := 1.0) -> void:
 	_zzz.append(z)
 
 
-## Pehmeä ruudullinen untuvapeitto jalkopäästä rintaan asti: litistetty kapseli, joka pullistuu nukkujien päällä
-## ja valuu reunojen yli; yläreunassa valkoinen lakanan taite.
-func _duvet(xc: float, width: float, v_head: float, v_foot: float, col: Color, y := 0.66, flip := false) -> void:
-	var hd := -1.0 if flip else 1.0  # pään suunta paikallisessa z:ssä (flip: pää järveen päin, v kasvaa)
-	var cover := absf(v_foot - v_head) * 0.56
-	var mid := _p(xc, v_foot + (cover * 0.5 if flip else -cover * 0.5), y)
-	var duvet := MeshInstance3D.new()
-	var cap := CapsuleMesh.new()
-	cap.radius = width * 0.5
-	cap.height = cover + cap.radius
-	cap.radial_segments = 28
-	cap.rings = 8
-	duvet.mesh = cap
-	duvet.material_override = _plaid(col)
-	# Kapselin akseli (y) pituussuuntaan (paikallinen z), leveys x:ään, paksuus litistettynä ylös.
-	duvet.transform = Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN * 0.3), mid)
-	add_child(duvet)
-	var fold := MeshInstance3D.new()
-	var fc := CapsuleMesh.new()
-	fc.radius = 0.07
-	fc.height = width + 0.05
-	fold.mesh = fc
-	fold.material_override = B.mat(Color(0.95, 0.95, 0.97))
-	# Taite peiton yläreunassa rinnan kohdalla, peiton pinnan tasolla ja vähän sisempänä (kapselin pää kapenee): aiemmin
-	# se leijui 12 cm peiton yllä kuin pötkötyyny.
-	fold.basis = Basis(Vector3.BACK, PI * 0.5).scaled(Vector3(1.0, 1.0, 0.6))
-	fold.position = mid + Vector3(0, cap.radius * 0.3 * 0.6, hd * (cover * 0.5 - 0.06))
-	add_child(fold)
+## Ruudullinen untuvapeitto jalkopäästä rintaan: pinta, joka kohoaa nukkujien (keskilinjat xs) päälle jalkateriä myöten, laskee
+## patjalle heidän vierellään ja valuu reunojen yli. Jalkopää on kohdassa v_foot, pää suuntaan dir (v:n merkki), patjan pinta
+## korkeudella pohja. Yläreunassa on valkoinen lakanan taite peiton pintaa pitkin.
+const COVER := 1.3  # peiton pituus jalkopäästä (m)
+const FOLD := 0.16
+
+
+func _duvet(xs: Array, x0: float, x1: float, v_foot: float, dir: float, pohja: float, col: Color) -> void:
+	for osa: Array in [[0.0, COVER, 0.0, _plaid(col)], [COVER - FOLD, COVER + 0.03, 0.018, B.mat(Color(0.95, 0.95, 0.97))]]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_smooth_group(0)
+		var nx := 36
+		var ns := maxi(4, int((float(osa[1]) - float(osa[0])) / 0.05))
+		var hila := []
+		# Ensimmäinen ja viimeinen rivi sekä sarake ovat helmoja: reuna taittuu alas.
+		for j in range(-1, ns + 2):
+			var rivi := []
+			var s := lerpf(osa[0], osa[1], clampf(float(j) / ns, 0.0, 1.0))
+			var lev := float(osa[2])  # taite peiton ulkopuolella myös sivuilla
+			for i in range(-1, nx + 2):
+				var x := lerpf(x0 - lev, x1 + lev, clampf(float(i) / nx, 0.0, 1.0))
+				var y := pohja + _duvet_h(xs, x, s) + float(osa[2])
+				if i < 0 or i > nx or (j < 0 and osa[0] == 0.0):
+					y = minf(y, pohja) - 0.14
+				elif j < 0 or j > ns:
+					y -= 0.07  # peiton paksuus rinnan päällä
+				rivi.append(_p(x, v_foot + dir * s, maxf(y, 0.025)))
+			hila.append(rivi)
+		for j in hila.size() - 1:
+			for i in hila[j].size() - 1:
+				var q := [hila[j][i], hila[j][i + 1], hila[j + 1][i + 1], hila[j + 1][i]]
+				for k: int in ([0, 2, 1, 0, 3, 2] if dir > 0.0 else [0, 1, 2, 0, 2, 3]):
+					st.add_vertex(q[k])
+		st.index()
+		st.generate_normals()
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = osa[3]
+		add_child(mi)
+
+
+## Peiton korkeus patjasta kohdassa x, s metriä jalkopäästä: varpaat, sääret, vatsa ja rinta.
+func _duvet_h(xs: Array, x: float, s: float) -> float:
+	var pituus := 0.5 - 0.19 * smoothstep(0.16, 0.6, s) + 0.05 * smoothstep(0.6, 1.0, s)
+	pituus *= smoothstep(-0.06, 0.02, s)
+	var h := 0.0
+	for xi: float in xs:
+		h = maxf(h, 1.0 - smoothstep(0.32, 0.46, absf(x - xi)))
+	# Loivat poimut, jottei kangas ole sileä kuin muovi.
+	return 0.05 + (pituus - 0.05) * h + 0.008 * sin(x * 23.0 + s * 9.0) + 0.006 * sin(s * 31.0 - x * 11.0)
 
 
 ## Ruudullinen kangas: vaaleammat ja tummemmat raidat ristiin pohjavärin päällä.

@@ -59,4 +59,5 @@ func _process(_d: float) -> bool:
 	check(k2.logic.totals == [0, 0, 0, 0] and k2.leaders().is_empty(), "uusi viikonloppu nollaa pisteet")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://korttipelit.cfg"))
 	print("Korttitallennustesti valmis, virheitä: %d" % fails)
+	quit(1 if fails > 0 else 0)
 	return true

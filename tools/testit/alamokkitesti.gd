@@ -296,8 +296,10 @@ func _process(delta: float) -> bool:
 			if t > 0.3:
 				check(p.pose == "", "herää, kun humala laskee (%s)" % p.pose)
 				print("vikoja %d" % fails)
+				quit(1 if fails > 0 else 0)
 				return true
 	if now() > 240.0:
 		check(false, "aikaraja (vaihe %d)" % step)
+		quit(1 if fails > 0 else 0)
 		return true
 	return false

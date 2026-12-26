@@ -186,19 +186,21 @@ func _process(_delta: float) -> bool:
 				# Keskustelu.
 				main.chat.say("Moro, kuka pelaa?")
 				var found := false
-				for c in p.get_children():
-					if c is Label3D and c.text == "Moro, kuka pelaa?":
+				for c in main.chat.kuplat.get_children():
+					if c.kohde == p and c.text == "Moro, kuka pelaa?":
 						found = true
 				check(found, "viesti kuplana pelaajan yläpuolella")
 				main.chat.show_message(2, "Minä!")
 				found = false
-				for c in crew(2).get_children():
-					if c is Label3D and c.text == "Minä!":
+				for c in main.chat.kuplat.get_children():
+					if c.kohde == crew(2) and c.text == "Minä!":
 						found = true
 				check(found, "toisen viesti kuplana hänen yläpuolellaan")
 				print("vikoja %d" % fails)
+				quit(1 if fails > 0 else 0)
 				return true
 	if now() > 200.0:
 		check(false, "aikaraja (vaihe %d)" % step)
+		quit(1 if fails > 0 else 0)
 		return true
 	return false

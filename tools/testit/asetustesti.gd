@@ -36,5 +36,6 @@ func _process(_d: float) -> bool:
 		check(is_equal_approx(main.player._cam.far, 9000.0), "täysi: kaukoraja 9000 m")
 		S.set_v("view_distance", keep)
 		print("vikoja %d" % fails)
+		quit(1 if fails > 0 else 0)
 		return true
 	return false

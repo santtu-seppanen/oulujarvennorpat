@@ -75,5 +75,6 @@ func _process(_delta: float) -> bool:
 				far = true
 		check(not far, "kaukaiset korttilohkot poistettu")
 		print("Puutesti valmis, virheitä: %d" % errors)
+		quit(1 if errors > 0 else 0)
 		return true
 	return false

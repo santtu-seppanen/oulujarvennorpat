@@ -98,6 +98,8 @@ const VAPA := Vector2(3.6, -1.7)
 const PEE_SPOT := Vector2(5.9, -5.2)
 const PEE_R := 1.6
 const STAIR_W := 1.2
+## Paanukattojen oma piirtokerros (bitti 3): huonevalot ja räystäslamput eivät valaise sitä, koska niillä ei ole varjoja (#30).
+const ROOF_LAYER := 1 << 2
 ## Nuotiopaikka vesirajassa mökin länsipuolella (u, v), ja nuotion ympärillä olevien istuinhirsien etäisyys.
 ## Polku kulkee hiekkarannalta nuotiolle (FIRE_PATH), ja puut raivataan nuotion ja polun kohdalta.
 const FIRE := Vector2(-14.5, 8.0)
@@ -345,6 +347,14 @@ static func in_stairs(p: Vector2, m := 0.0) -> bool:
 	return absf(s.x) <= STAIR_W * 0.5 + 0.1 + m and s.y >= -m and s.y <= (e[1] - e[0]).length() + m
 
 
+## AI:n reittipiste portaiden keskilinjalla, s metriä alapäästä ylöspäin. Portaisiin mennään alapään edestä suoraan (piste ennen
+## portaita ja toinen kaiteiden välissä), jotta oikaisu ei osu kaiteeseen (#32).
+static func stair_point(s: float) -> Vector3:
+	var e := stair_ends()
+	var p: Vector2 = e[0] + (e[1] - e[0]).normalized() * s
+	return Vector3(p.x, stair_y(p), p.y)
+
+
 static func stair_y(p: Vector2) -> float:
 	var e := stair_ends()
 	var t := clampf(stair_local(p).y / (e[1] - e[0]).length(), 0.0, 1.0)
@@ -428,6 +438,7 @@ class Part:
 	var f2 := Vector2.UP
 	var _main_bt: B.Batch = bt
 	var _roofs: Array[B.Batch] = []
+	var _roof_layers: Array[int] = []
 	var roof_meshes: Array[MeshInstance3D] = []  # katot omina mesheinään (piilotetaan kameran tieltä)
 
 	func _init(parent: Node3D, origin: Vector2, front: Vector2) -> void:
@@ -512,7 +523,9 @@ class Part:
 		body.add_child(cs)
 
 	## Tästä eteenpäin geometria menee omaan kattomeshiin (end_roof palaa yhteiseen).
-	func roof() -> void:
+	## kerros: piirtokerros, paanukatoilla ROOF_LAYER (huonevalot ja räystäslamput eivät valaise).
+	func roof(kerros := ROOF_LAYER) -> void:
+		_roof_layers.append(kerros)
 		bt = B.Batch.new()
 		_roofs.append(bt)
 
@@ -520,12 +533,14 @@ class Part:
 		bt = _main_bt
 
 	func finish(mat: Material) -> void:
-		for r in _roofs:
+		for i in _roofs.size():
+			var r := _roofs[i]
 			if r.is_empty():
 				continue
 			var rm := MeshInstance3D.new()
 			rm.mesh = r.commit()
 			rm.material_override = mat
+			rm.layers = _roof_layers[i]
 			node.add_child(rm)
 			roof_meshes.append(rm)
 		bt = _main_bt
@@ -591,6 +606,7 @@ func _lamp(part: Part, pos: Vector3, energy: float, rng: float) -> void:
 	l.position = pos
 	l.light_color = Color(1.0, 0.72, 0.42)
 	l.omni_range = rng
+	l.light_cull_mask = 0xFFFFF & ~ROOF_LAYER
 	l.set_meta("energy", energy)
 	l.shadow_enabled = false
 	l.visible = false
@@ -1196,6 +1212,7 @@ func _room_light(pt: Part, pos: Vector3, energy: float, rng: float, col := Color
 	l.light_energy = energy
 	l.omni_range = rng
 	l.omni_attenuation = 1.4
+	l.light_cull_mask = 0xFFFFF & ~ROOF_LAYER
 	# Selaimessa ilman varjoja: kuusi varjokuvaa joka valolle veisi enemmän kuin koko muu piha (settings.gd kevyt).
 	l.shadow_enabled = not Settings.kevyt()
 	pt.node.add_child(l)
@@ -1330,13 +1347,15 @@ func _tent(pt: Part) -> void:
 	var leg := Color(0.12, 0.12, 0.13, METAL)
 	for q: Vector2 in [Vector2(x0, v0), Vector2(x1, v0), Vector2(x1, v1), Vector2(x0, v1)]:
 		pt.bx(q.x - 0.02, q.x + 0.02, q.y - 0.02, q.y + 0.02, y0, ey, leg)
-		pt.body.add_child(B.box_shape(Vector3(0.08, 2.2, 0.08), Part.p(q.x, q.y, y0 + 1.1)))
+		# Portaiden puoleinen tolppa ei törmää: sen ja portaiden kaiteen väliin jäisi vain puoli metriä, ja hahmot jäivät jumiin (#32).
+		if q != Vector2(x0, v0):
+			pt.body.add_child(B.box_shape(Vector3(0.08, 2.2, 0.08), Part.p(q.x, q.y, y0 + 1.1)))
 		pt.beam(Part.p(q.x, q.y, ey - 0.02), Part.p(cx, cv, ay - 0.08), 0.025, 0.025, leg)
 	var fc := Color(0.97, 0.97, 0.95, FABRIC)
 	var apex := Part.p(cx, cv, ay)
 	var cs := [Part.p(x0 - 0.05, v0 - 0.05, ey), Part.p(x1 + 0.05, v0 - 0.05, ey), Part.p(x1 + 0.05, v1 + 0.05, ey),
 		Part.p(x0 - 0.05, v1 + 0.05, ey)]
-	pt.roof()
+	pt.roof(1)  # telttakangas hehkuu lamppujen valossa
 	for k in 4:
 		pt.tri(cs[k], cs[(k + 1) % 4], apex, fc)
 		pt.quad(cs[k], cs[(k + 1) % 4], cs[(k + 1) % 4] + Vector3.DOWN * 0.22, cs[k] + Vector3.DOWN * 0.22, fc)
@@ -1780,7 +1799,7 @@ func _waypoints() -> void:
 	var fl := yw(FIRE_PATH[0].x, FIRE_PATH[0].y)
 	var fu := yw(FIRE_PATH[1].x, FIRE_PATH[1].y)
 	points = {
-		"piha": y.call(-6.9, 1.5, DY), "portaat_ala": y.call(-6.0, -2.0, DY), "poyta": y.call(-4.9, -1.05, DY),
+		"piha": y.call(-6.9, 1.5, DY), "portaat_sivu": y.call(-6.5, -1.35, DY), "portaat_ala": y.call(-5.85, -1.6, DY), "portaat_alku": stair_point(0.45), "poyta": y.call(-4.9, -1.05, DY),
 		"poyta_etu": y.call(-4.9, 1.5, DY), "katos": y.call(-2.45, -2.6, DY),
 		"grilli_ovi": y.call(-6.95, -1.7, DY), "grilli": y.call(-8.6, -1.8, DY), "etuterassi": y.call(-2.2, 3.6, DY), "kulku": y.call(-2.65, 1.4, DY),
 		"kuisti": y.call(0.0, 2.2, DY), "kaide": y.call(0.6, 3.8, DY),
@@ -1806,7 +1825,7 @@ func _waypoints() -> void:
 		"ylamokki_ovi": cabin_door(),
 	}
 	# Teltan ympäri: edestä (poyta_etu) ja takaa (poyta), ei pöydän läpi.
-	links = [["grilli_ovi", "portaat_ala"], ["portaat_ala", "poyta"], ["piha", "grilli_ovi"], ["grilli_ovi", "grilli"],
+	links = [["grilli_ovi", "portaat_sivu"], ["portaat_sivu", "portaat_ala"], ["portaat_ala", "poyta"], ["piha", "grilli_ovi"], ["grilli_ovi", "grilli"],
 		["piha", "poyta_etu"], ["poyta_etu", "kulku"], ["kulku", "etuterassi"], ["etuterassi", "kuisti"],
 		["kulku", "keittio_ovi"], ["keittio_ovi", "keittio"], ["keittio", "keittio_kaytava"],
 		["keittio_kaytava", "hella"], ["keittio_ovi", "katos"], ["katos", "sauna_ovi"], ["sauna_ovi", "loylyhuone"],
@@ -1815,7 +1834,7 @@ func _waypoints() -> void:
 		["sauna_ovi", "takana_l"], ["takana_l", "takana_i"], ["takana_i", "pitkos_ala"], ["pitkos_ala", "pitkos"], ["pitkos", "pitkos2"], ["pitkos2", "huussi"], ["etuterassi", "laituri_alku"],
 		["laituri_alku", "laituri_paa"], ["laituri_paa", "uinti1"], ["uinti1", "uinti2"], ["uinti1", "uinti3"],
 		["uinti3", "ranta_vesi"], ["uinti1", "ranta_vesi"], ["ranta_vesi", "ranta"], ["ranta", "rantaportaat"], ["ranta", "nuotio_ala"], ["nuotio_ala", "nuotio_yla"], ["nuotio_yla", "nuotio"],
-		["rantaportaat", "piha"], ["portaat_ala", "portaat_yla"], ["portaat_yla", "ylamokki_kulma"], ["ylamokki_kulma", "ylamokki_ovi"]]
+		["rantaportaat", "piha"], ["portaat_ala", "portaat_alku"], ["portaat_alku", "portaat_yla"], ["portaat_yla", "ylamokki_kulma"], ["ylamokki_kulma", "ylamokki_ovi"]]
 	views.append(points.kaide)
 	views.append(y.call(-1.0, 3.9, DY))
 
@@ -1855,11 +1874,15 @@ func route(from: Vector3, to: String) -> Array:
 	return out
 
 
+## Korkeusero painaa kolminkertaisesti: rannalta ei lähdetä terassin kaiteen takana olevaan pisteeseen (#32).
 func nearest_point(p: Vector3) -> String:
 	var best := ""
 	var bd := INF
+	var alhaalla := p.y < DY - 0.4 and not in_decks(wy(Vector2(p.x, p.z)))  # vedessä tai rannalla: ei kaiteen yli terassille
 	for k in points:
-		var d: float = (points[k] as Vector3).distance_to(p)
+		if alhaalla and absf((points[k] as Vector3).y - DY) < 0.05:
+			continue
+		var d: float = (((points[k] as Vector3) - p) * Vector3(1, 3, 1)).length()
 		if d < bd:
 			bd = d
 			best = k

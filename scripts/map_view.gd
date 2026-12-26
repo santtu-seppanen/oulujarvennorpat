@@ -16,6 +16,7 @@ var _far: Texture2D
 var _zoom := 3
 var _center := Vector2.ZERO
 var _drag := false
+var _varatut: Array[Rect2] = []  # jo piirretyt nimet: uusi nimi ei tule niiden päälle (#39)
 
 
 func _ready() -> void:
@@ -101,15 +102,18 @@ func _draw() -> void:
 		var half: float = layer[1]
 		draw_texture_rect(layer[0], Rect2(_to_screen(Vector2(-half, -half)), Vector2(half, half) * 2.0 * z), false)
 	var font := ThemeDB.fallback_font
+	# Ruudun kiinteät tekstit ja selite pysyvät vapaina.
+	var selite := 12.0 + 20.0 * (Kohteet.KINDS.size() + 2)
+	_varatut = [Rect2(0, 0, size.x, 48), Rect2(0, size.y - 78, 420, 78), Rect2(size.x - 200, size.y - selite - 56, 200, selite + 56)]
+	# Kohteet ennen paikannimiä: tärkeimmät saavat paikkansa ensin.
+	_draw_pois(font, z)
 	# Paikannimet.
 	if world != null:
 		for n in world.names:
 			var s := _to_screen(n.p)
 			var fs := 13 if z < 0.5 else 16
-			var tw := font.get_string_size(n.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			draw_string_outline(font, s - Vector2(tw / 2.0, 0), n.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(1, 1, 1, 0.8))
-			draw_string(font, s - Vector2(tw / 2.0, 0), n.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.1, 0.1, 0.25))
-	_draw_pois(font, z)
+			if n.name != "Happy Beach":  # kohteissa omalla merkillään
+				_nimi(font, s, n.name, fs, 0.0, Color(0.1, 0.1, 0.25))
 	# Kävelyalueen raja.
 	var a0 := _to_screen(Vector2(-990, -990))
 	draw_rect(Rect2(a0, Vector2(1980, 1980) * z), Color(0.8, 0.1, 0.5, 0.7), false, 2.0)
@@ -133,6 +137,22 @@ func _draw() -> void:
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.1, 0.1, 0.1))
 
 
+## Nimi merkin (säde r) viereen: ylle, alle, oikealle tai vasemmalle, ensimmäiseen vapaaseen paikkaan. Jos kaikki ovat varattuja,
+## nimeä ei piirretä: se tulee näkyviin, kun karttaa zoomataan lähemmäs.
+func _nimi(font: Font, s: Vector2, nimi: String, fs: int, r: float, col: Color) -> void:
+	var koko := Vector2(font.get_string_size(nimi, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, fs * 1.15)
+	for p: Vector2 in [Vector2(-koko.x * 0.5, -r - 3.0 - koko.y), Vector2(-koko.x * 0.5, r + 3.0), Vector2(r + 5.0, -koko.y * 0.5),
+			Vector2(-r - 5.0 - koko.x, -koko.y * 0.5)]:
+		var ala := Rect2(s + p, koko)
+		if _varatut.any(func(o: Rect2) -> bool: return o.intersects(ala)):
+			continue
+		_varatut.append(ala.grow(1.0))
+		var at := ala.position + Vector2(0, fs * 0.92)
+		draw_string_outline(font, at, nimi, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(1, 1, 1, 0.9))
+		draw_string(font, at, nimi, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		return
+
+
 ## Reitit ja kiinnostavat kohteet kuvan päälle: pääkohteet aina nimineen, muut kun zoomattu lähemmäs; selite alakulmassa.
 func _draw_pois(font: Font, z: float) -> void:
 	if game == null:
@@ -144,6 +164,7 @@ func _draw_pois(font: Font, z: float) -> void:
 		if pts.size() > 1:
 			draw_polyline(pts, Color(0, 0, 0, 0.5), 5.0)
 			draw_polyline(pts, r[2], 3.0)
+	var nimet := []  # [tärkeys, järjestys, paikka, nimi, fonttikoko, merkin säde]
 	for k: Dictionary in Kohteet.list(game):
 		var col: Color = Kohteet.KINDS[k.kind][0]
 		var s := _to_screen(k.p)
@@ -161,15 +182,18 @@ func _draw_pois(font: Font, z: float) -> void:
 		draw_colored_polygon(d, col)
 		draw_polyline(d + PackedVector2Array([d[0]]), Color.BLACK, 1.8)
 		if show_label:
-			var fs := 15 if k.major else 13
-			var tw := font.get_string_size(k.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			var tp := s + Vector2(-tw / 2.0, -r - 4.0)
-			draw_string_outline(font, tp, k.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(1, 1, 1, 0.9))
-			draw_string(font, tp, k.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.05, 0.05, 0.2))
+			nimet.append([0 if k.kind == "koti" else (1 if k.major else (2 if k.kind == "porukka" else 3)), nimet.size(), s, k.name,
+				15 if k.major else 13, r])
+	nimet.sort()
+	for e: Array in nimet:
+		if e[0] <= 1:  # tärkeimpien merkkien päälle ei kirjoiteta
+			_varatut.append(Rect2(e[2] - Vector2.ONE * e[5], Vector2.ONE * 2.0 * float(e[5])))
+	for e: Array in nimet:
+		_nimi(font, e[2], e[3], e[4], e[5], Color(0.05, 0.05, 0.2))
 	# Selite.
 	var y := size.y - 20.0 * (Kohteet.KINDS.size() + 2) - 36.0
 	var x := size.x - 190.0
-	draw_rect(Rect2(Vector2(x - 10, y - 20), Vector2(190, 12 + 20.0 * (Kohteet.KINDS.size() + 2))), Color(1, 1, 1, 0.78))
+	draw_rect(Rect2(Vector2(x - 10, y - 20), Vector2(190, 12 + 20.0 * (Kohteet.KINDS.size() + 3))), Color(1, 1, 1, 0.78))
 	draw_string(font, Vector2(x, y), "Selite", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.BLACK)
 	var i := 1
 	for kind: String in Kohteet.KINDS:

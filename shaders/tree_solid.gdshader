@@ -30,11 +30,12 @@ void vertex() {
 }
 
 void fragment() {
-	// Kameran edessä (alle 3 m) lehvästö häivytetään rasterilla, ettei se peitä näkymää.
-	float cam_d = length(VERTEX);
-	if (cam_d < 3.0) {
+	// Kameran edessä (alle puu_aukko) lehvästö häivytetään rasterilla, ettei se peitä näkymää.
+	float cam_d = puu_aukko > 3.5 ? -VERTEX.z : length(VERTEX);  // loppukohtauksessa syvyys: myös kuvan laidat
+	if (cam_d < puu_aukko) {
 		float dither = fract(dot(FRAGCOORD.xy, vec2(0.7548777, 0.5698403)));
-		if (dither > (cam_d - 0.8) / 2.2) {
+		float reuna = puu_aukko > 3.5 ? 0.6 : 2.2;
+		if (dither > (cam_d - puu_aukko + reuna) / reuna) {
 			discard;
 		}
 	}

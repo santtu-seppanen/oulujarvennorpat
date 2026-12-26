@@ -48,6 +48,7 @@ var renderer_auto_saved := false
 ## Työpöydällä saman saa valitsimella -- --selain (yhdessä --rendering-method gl_compatibility kanssa).
 const WEB := {"quality": 1, "view_distance": 1, "render_scale": 0.85}
 const WEB_VERSION := 1
+const MIN_RIVIT := 600.0
 static var _kevyt = null
 var _pudotus := 0  # automaattisen säädön askel (0 = ei pudotettu)
 var _mitta_t := 0.0
@@ -62,6 +63,7 @@ static func kevyt() -> bool:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_window().size_changed.connect(_skaalaa)
 	# Väylät lisätään bus_countilla eikä add_bus():lla: selaimen näytetoistossa (Web Audio) add_bus() lisää väylän
 	# väärään kohtaan, jolloin väylien järjestys menee sekaisin ja esim. musiikki ei kuulu lainkaan.
 	for bus in ["SFX", "Ambience", "Music"]:
@@ -137,6 +139,19 @@ func view_far() -> float:
 	return VIEW_DIST[clampi(int(values.view_distance), 0, VIEW_DIST.size() - 1)]
 
 
+## 3D-kuvan tarkkuus: asetus ja selaimessa kevennykset. Myös ikkunan koon muuttuessa.
+func _skaalaa() -> void:
+	var win := get_window()
+	var scale: float = values.render_scale
+	if kevyt():
+		# Retina-näytöllä ikkunan pisteinä, mutta vähintään MIN_RIVIT korkea kuva: pienessä ikkunassa ja puhelimessa kyltit
+		# eivät muuten erotu (#38).
+		var rivit := float(win.size.y)
+		scale = maxf(scale / maxf(1.0, DisplayServer.screen_get_scale()), minf(scale, MIN_RIVIT / maxf(rivit, 1.0)))
+		scale *= [1.0, 0.85, 0.7, 0.7, 0.55][_pudotus]
+	win.scaling_3d_scale = scale
+
+
 func apply() -> void:
 	var win := get_window()
 	if not Engine.is_editor_hint() and DisplayServer.get_name() != "headless":
@@ -144,10 +159,7 @@ func apply() -> void:
 		if DisplayServer.window_get_mode() != want:
 			DisplayServer.window_set_mode(want)
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if values.vsync else DisplayServer.VSYNC_DISABLED)
-	var scale: float = values.render_scale
-	if kevyt():
-		scale *= [1.0, 0.85, 0.7, 0.7, 0.55][_pudotus] / maxf(1.0, DisplayServer.screen_get_scale())
-	win.scaling_3d_scale = scale
+	_skaalaa()
 	win.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][values.quality]
 	for b in BUSES:
 		_apply_bus(b)

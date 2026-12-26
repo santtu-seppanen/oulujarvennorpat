@@ -14,6 +14,7 @@ const Porukka := preload("res://scripts/porukka.gd")
 const Mokki := preload("res://scripts/mokki.gd")
 const B := preload("res://scripts/build.gd")
 const Saapuminen := preload("res://scripts/saapuminen.gd")
+const Kuplat := preload("res://scripts/kuplat.gd")
 
 ## Ringin keskustelu: [puhuja, teksti]; puhuja on mökkiläisen nimi, "kaikki" = yhteislause.
 const RING_LINES := [
@@ -50,7 +51,8 @@ var _card: Label
 var _card_text := ""
 var _crew: Array = []
 var _start: Array = []  # hahmojen paikat ennen cutsceneä
-var _bubbles := {}
+var _kuplat: Kuplat
+var _bubbles := {}  # hahmo -> [Kupla, aika]
 var _fx: Array = []  # sydämet ja kyyneleet: [Label3D, nopeus, elinaika]
 var _rain: CPUParticles3D
 var _car_s := 0.0
@@ -80,6 +82,8 @@ func _ready() -> void:
 	_layer.layer = 40
 	_layer.visible = false
 	add_child(_layer)
+	_kuplat = Kuplat.new(39)
+	add_child(_kuplat)
 	_tint = ColorRect.new()
 	_tint.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -145,11 +149,15 @@ func start_loss(who := "") -> void:
 	_rain.initial_velocity_min = 16.0
 	_rain.initial_velocity_max = 20.0
 	var bm := BoxMesh.new()
-	bm.size = Vector3(0.02, 0.9, 0.02)
+	bm.size = Vector3(0.012, 0.7, 0.012)
 	var rm := StandardMaterial3D.new()
 	rm.albedo_color = Color(0.75, 0.82, 1.0, 0.8)
 	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# Kameran vieressä pisara olisi paksu valkoinen pylväs: lähimmät häivytetään (#36).
+	rm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	rm.distance_fade_min_distance = 4.0
+	rm.distance_fade_max_distance = 8.0
 	bm.material = rm
 	_rain.mesh = bm
 	game.add_child(_rain)
@@ -349,20 +357,7 @@ func _bubble(who: Node3D, text: String, secs: float, chorus := false) -> void:
 		game.chat.speak_voice(str(Porukka.CREW[idx].name).to_lower(), text)
 	if _bubbles.has(who):
 		_bubbles[who][0].queue_free()
-	var l := Label3D.new()
-	l.text = text
-	l.font_size = 30
-	l.pixel_size = 0.005
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = true
-	l.modulate = Color(1, 1, 0.88)
-	l.outline_size = 10
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # pitkä repliikki rivitetään kuplaksi
-	l.width = 420.0
-	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	l.position = Vector3(0, 2.05, 0)
-	who.add_child(l)
-	_bubbles[who] = [l, secs]
+	_bubbles[who] = [_kuplat.uusi(who, text, Color(1, 1, 0.88)), secs]
 
 
 func _fx_spawn(at: Vector3, text: String, col: Color) -> void:
@@ -417,6 +412,14 @@ func _process(delta: float) -> void:
 		_loss(delta)
 	if _rain != null:
 		_rain.global_position = _cam.global_position + Vector3(0, 9, 0)
+
+
+const PUU_AUKKO := 3.0  # project.godot shader_globals
+
+
+## Puut ja pensaat häivytetään tätä lähempää kameraa (tree-varjostimet): sivulta kuvattu jono ei jää kuusen taakse (#36).
+func _aukko(m: float) -> void:
+	RenderingServer.global_shader_parameter_set("puu_aukko", m)
 
 
 func _anim(i: int, a: String) -> void:
@@ -741,6 +744,7 @@ func _loss(delta: float) -> void:
 		var want_cam := ((cen if n > 0 else c.global_position) + side * 4.2 + Vector3(0, 1.3, 0))
 		_cam.global_position = _cam.global_position.lerp(want_cam, 1.0 - exp(-2.5 * delta)) if _t > 0.2 else want_cam
 		_cam.look_at(focus, Vector3.UP)
+		_aukko(_cam.global_position.distance_to(focus) + 0.2)
 		if _bubbles.is_empty() and _t > 1.5 and int((_t - 1.5) / 2.6) < LOSS_LINES.size() and fmod(_t - 1.5, 2.6) < 0.05 and _crew[int((_t - 1.5) / 2.6) % _crew.size()].visible:
 			_bubble(_crew[int((_t - 1.5) / 2.6) % _crew.size()], LOSS_LINES[int((_t - 1.5) / 2.6) % LOSS_LINES.size()], 2.2)
 		_caption.text = "Maine nollassa. Norpat vaeltavat sateessa autolle…"
@@ -749,6 +753,7 @@ func _loss(delta: float) -> void:
 		return
 	for b: CharacterBody3D in _crew:
 		b.visible = false
+	_aukko(6.0)
 	var drive_t := _t - LOSS_WALK_T
 	# Auto köhii: nytkähtelee eteenpäin ja sammuu lopulta.
 	if not _honked:
@@ -784,6 +789,7 @@ func _loss(delta: float) -> void:
 		_card.text = _card_text
 	if _text_done and Input.is_action_just_pressed("interact"):
 		active = false
+		_aukko(PUU_AUKKO)
 		get_tree().reload_current_scene()
 
 

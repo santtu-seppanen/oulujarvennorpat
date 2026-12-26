@@ -10,6 +10,8 @@ uniform float ref_r = 2.0;
 // Tarkkuustaso puukohtaisesti: puu piirretään tällä mallilla, kun sen etäisyys katsojasta (lod_eye, sama
 // kaikissa piirtokierroksissa myös varjoissa) on välillä [lod_min, lod_max). Muuten kolmiot kutistuvat pisteeksi.
 global uniform vec3 lod_eye;
+// Tätä lähempänä kameraa (m) puu häivytetään rasterilla, ettei se peitä näkymää (loppu.gd suurentaa kohtauksen ajaksi).
+global uniform float puu_aukko;
 uniform float lod_min = 0.0;
 uniform float lod_max = 100000.0;
 // Rungot levenevät pituuden mukaan (ei latvuksen leveyden), etteivät leveälatvaiset saa paksuja runkoja.

@@ -14,6 +14,7 @@ static func sys_font(names: PackedStringArray, weight := 400) -> SystemFont:
 		var f := SystemFont.new()
 		f.font_names = names
 		f.font_weight = weight
+		f.generate_mipmaps = true  # kyltit luettavina kaukaakin
 		_fonts[key] = f
 	return _fonts[key]
 

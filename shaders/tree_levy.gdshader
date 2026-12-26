@@ -22,6 +22,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (puu_aukko > 3.5 && -VERTEX.z < puu_aukko) {
+		discard;  // loppukohtaus: ei puita kameran ja hahmojen välissä
+	}
 	vec4 t = texture(tex, UV);
 	vec2 koko = vec2(textureSize(tex, 0));
 	vec2 dx = dFdx(UV * koko);

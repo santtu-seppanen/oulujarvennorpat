@@ -192,4 +192,5 @@ func _speech() -> PackedFloat32Array:
 func _end() -> bool:
 	print("[%s] vikoja %d" % [role, fails])
 	main.mp.net.leave()
+	quit(1 if fails > 0 else 0)
 	return true

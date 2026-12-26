@@ -3,6 +3,9 @@ render_mode cull_disabled;
 // Mökkipihan rakenteet (mokki.gd): väri verteksiväristä (sRGB), materiaali verteksivärin alfasta.
 // Hirsi, laudoitus kahteen suuntaan, kattopaanu, metalli, lasi, säleikkö, kangas, sammal, mukulakivi,
 // ikkunan ja lyhdyn valo (iltaisin, lamp).
+// Värit lasketaan lineaarisina; yhteensopivaan piirtoon ne muunnetaan takaisin (ULOS), muuten katot olisivat selaimessa mustia (#29).
+
+#include "res://shaders/varit.gdshaderinc"
 
 uniform float lamp = 0.0;  // 0 päivä .. 1 ilta/yö: lyhdyt ja ikkunat hehkuvat
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
@@ -84,6 +87,9 @@ void fragment() {
 		c *= 0.8 + 0.4 * hash21(floor(wp.xz * 70.0 + wp.y * 50.0));
 		c *= 0.9 + 0.2 * hash21(vec2(floor(s), row));
 		rough = 0.95;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		c *= 4.0;  // sävykartoitus painaisi tumman paanun selaimessa mustaksi
+#endif
 	} else if (is(id, METAL)) {
 		metal = 0.7;
 		rough = 0.38;
@@ -107,7 +113,7 @@ void fragment() {
 	} else if (is(id, FABRIC)) {
 		rough = 0.95;
 		spec = 0.15;
-		BACKLIGHT = c * 0.6;
+		BACKLIGHT = ULOS(c * 0.6);
 	} else if (is(id, GROUND)) {
 		// Mustikkaa ja sammalta törmässä: kaksi vihreää kohinasta, välissä ruskeaa.
 		float m = texture(noise_tex, wp.xz * 0.21).r;
@@ -141,9 +147,9 @@ void fragment() {
 		c *= (0.7 + 0.6 * tone) * mix(0.25, 1.0, gap);
 		rough = 0.8;
 	}
-	ALBEDO = c;
+	ALBEDO = ULOS(c);
 	ROUGHNESS = rough;
 	SPECULAR = spec;
 	METALLIC = metal;
-	EMISSION = em;
+	EMISSION = ULOS(em);
 }

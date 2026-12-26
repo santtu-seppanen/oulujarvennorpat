@@ -22,8 +22,8 @@ F	nouse pöydästä / lopeta toiminto
 E / Q	kätkö saunan takana rinteessä: olut / huikka viinaa
 E	halkovajassa halot syliin, löylyhuoneessa halko kiukaaseen; sammunut kiuas sytytetään minipelillä
 A / D, E, P, Enter	sytytys: valitse paikka, aseta klapi / syttö, pelti auki / kiinni, tulitikku (F pois)
-E / Q	nuotiolla rannalla: paista makkaraa (A/D siirtää hiilloksella, ei liekkiin) / "Muistatko kun" -tarinat (↑/↓ tai 1/2/3 + E, F poistuu)
-Q	keittiön pöydässä: lautapelit. Ysäritrivia: vastaukset chattiin (Enter). Afrikan tähti: valikko ↑/↓ + E tai klikkaus (noppa, reitti, kiekon osto, lento). J: ohje missä tahansa pelissä (pääpelissä J piilottaa tehtävät), F nousee pöydästä
+E / Q	nuotiolla rannalla: paista makkaraa (A/D siirtää hiilloksella, ei liekkiin) / "Muistatko kun" -tarinat (nuoli ylös / alas tai 1/2/3 + E, F poistuu)
+Q	keittiön pöydässä: lautapelit. Ysäritrivia: vastaukset chattiin (Enter). Afrikan tähti: valikko nuoli ylös / alas + E tai klikkaus (noppa, reitti, kiekon osto, lento). J: ohje missä tahansa pelissä (pääpelissä J piilottaa tehtävät), F nousee pöydästä
 F	lopettaa Spartan pinkiponkin ja amerikanpallon
 YLEISET
 T (pohjassa)	kelaa aikaa 20 x (pelivuorokausi on 24 min)
@@ -99,7 +99,8 @@ func open_main() -> void:
 	_button("Asetukset", func() -> void: _settings("sub_main"))
 	_button("Ohjaimet", func() -> void: _controls("sub_main"))
 	_button("Tekijät", func() -> void: _credits("sub_main"))
-	_button("Lopeta", func() -> void: get_tree().quit())
+	if not OS.has_feature("web"):  # selaimessa quit() jättäisi ruudulle jäätyneen kuvan (#34)
+		_button("Lopeta", func() -> void: get_tree().quit())
 
 
 func open_pause() -> void:
@@ -115,7 +116,8 @@ func open_pause() -> void:
 	_button("Päävalikkoon", func() -> void:
 		get_tree().paused = false
 		get_tree().reload_current_scene())
-	_button("Lopeta peli", func() -> void: get_tree().quit())
+	if not OS.has_feature("web"):
+		_button("Lopeta peli", func() -> void: get_tree().quit())
 
 
 ## Selaimessa musiikki tulee taustapaketissa (lisapaketti.gd): päävalikossa se alkaa, kun paketti on ladattu.
@@ -282,15 +284,32 @@ func _controls(from: String) -> void:
 	_mode = from
 	_clear()
 	_title("OHJAIMET", "")
+	# Vieritettävä luettelo ja Takaisin-nappi sen alla: sivu mahtuu pieneenkin ikkunaan (#31).
+	var nakyma := get_viewport().get_visible_rect().size
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(minf(960.0, nakyma.x - 140.0), clampf(nakyma.y - 290.0, 160.0, 620.0))
+	scroll.follow_focus = true
+	_box.add_child(scroll)
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 28)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 24)
+	grid.add_theme_constant_override("v_separation", 6)
 	for line in CONTROLS.split("\n"):
 		var parts := line.split("\t")
 		var k := _label(parts[0], 17, YELLOW if parts.size() == 1 else Color(0.9, 0.9, 0.85))
+		k.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		k.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		k.size_flags_vertical = Control.SIZE_FILL
+		k.custom_minimum_size.x = 170.0
 		grid.add_child(k)
-		grid.add_child(_label(parts[1] if parts.size() > 1 else "", 17, Color.WHITE))
-	_box.add_child(grid)
+		var v := _label(parts[1] if parts.size() > 1 else "", 17, Color.WHITE)
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		v.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(v)
+	scroll.add_child(grid)
 	_button("Takaisin", func() -> void: _back(from))
 
 
@@ -339,14 +358,15 @@ func _settings(from: String) -> void:
 	_slider(g, "Näkökenttä (FOV)", "fov", 55.0, 95.0, 1.0, "%d°", 1.0)
 	_check(g, "Näytä FPS", "show_fps")
 	_check(g, "Näytä opasteet (paikkojen ja hahmojen nimet)", "show_guides")
-	var note := _label("", 14, Color(0.8, 0.8, 0.8))
-	var note_text := func() -> String:
-		return "Käytössä nyt: %s. Vaihtuu, kun peli käynnistetään uudelleen." % Settings.RENDERERS[Settings.renderer_current()]
-	_option(g, "Grafiikkamoottori", Settings.RENDERERS, Settings.renderer_saved(), func(i: int) -> void:
-		Settings.set_renderer(i)
-		note.text = note_text.call() if i != Settings.renderer_current() else "")
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	g.add_child(note)
+	if not OS.has_feature("web"):  # selaimessa on aina yhteensopiva piirto
+		var note := _label("", 14, Color(0.8, 0.8, 0.8))
+		var note_text := func() -> String:
+			return "Käytössä nyt: %s. Vaihtuu, kun peli käynnistetään uudelleen." % Settings.RENDERERS[Settings.renderer_current()]
+		_option(g, "Grafiikkamoottori", Settings.RENDERERS, Settings.renderer_saved(), func(i: int) -> void:
+			Settings.set_renderer(i)
+			note.text = note_text.call() if i != Settings.renderer_current() else "")
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		g.add_child(note)
 	var a := _tab(tabs, "Ääni")
 	_slider(a, "Kokonaisvoimakkuus", "vol_master", 0.0, 1.0, 0.05, "%d %%", 100.0)
 	_slider(a, "Tehosteet", "vol_sfx", 0.0, 1.0, 0.05, "%d %%", 100.0)

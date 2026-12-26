@@ -324,6 +324,7 @@ func _start(a: String) -> void:
 	activity = a
 	_state = "walk"
 	var goal := ""
+	var view := Vector3.ZERO
 	match a:
 		"poyta":
 			# Teltan pöydän takapenkille takaa, etupenkille edestä.
@@ -358,11 +359,12 @@ func _start(a: String) -> void:
 		"kaide":
 			goal = "kaide"
 		"aurinko":
-			goal = "laituri_paa" if rng.randf() < 0.6 else "etuterassi"
+			# Katselupaikka ensin ja reitti sen mukaan: laiturin päästä ei oikaista terassin kaiteen läpi (#32).
+			view = mokki.views[rng.randi() % mokki.views.size()]
+			goal = "laituri_paa" if view.y < mokki.DY - 0.3 else "etuterassi"
 	_set_path(mokki.route(body.global_position, goal))
 	if a == "aurinko":
-		var v: Vector3 = mokki.views[rng.randi() % mokki.views.size()]
-		_path.append(v + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)))
+		_path.append(view + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)))
 	elif a == "poyta":
 		if _seat >= 0:
 			_taken[_seat] = name
@@ -435,7 +437,7 @@ func _walk(delta: float) -> void:
 		_path.push_front(_prev)
 		_stuck = 0.0
 		return
-	if _stuck > 2.5:
+	if _stuck > 2.5 and blocker == null and _avoid <= 0.0:  # toisen hahmon päälle ei hypätä, vaan se kierretään (#32)
 		jump = true
 	if _stuck > 7.0:
 		body.global_position = t + Vector3.UP * 0.3

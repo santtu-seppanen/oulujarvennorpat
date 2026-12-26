@@ -15,6 +15,7 @@ const MAX_LEN := 120
 const LOG_LINES := 7
 const LOG_SECS := 20.0  # historian rivi häipyy näin kauan viestin jälkeen (kirjoittaessa näkyy aina)
 const Puhe := preload("res://scripts/puhe.gd")
+const Kuplat := preload("res://scripts/kuplat.gd")
 
 static var typing := false
 
@@ -24,7 +25,8 @@ var _ui: CanvasLayer
 var _log: VBoxContainer
 var _edit: LineEdit
 var bubbles_hidden := false  # välianimaation ajaksi (main.gd _nap): puhekuplat piiloon
-var _bubbles := {}  # hahmon indeksi -> [Label3D, jäljellä oleva aika]
+var kuplat: Kuplat  # puhekuplat 2D-tasolla
+var _bubbles := {}  # hahmon indeksi -> [Kupla, jäljellä oleva aika]
 var _lines: Array = []  # [Label, aika]
 
 
@@ -40,6 +42,8 @@ func _ready() -> void:
 		if i >= 0 and i < game.crew.size() and from == game.mp.net.host_id and game.crew_modes[i] != "player":
 			show_message(i, str(d.get("m", ""))))
 	_build_ui()
+	kuplat = Kuplat.new()
+	add_child(kuplat)
 	puhe = Puhe.new()
 	add_child(puhe)
 
@@ -192,23 +196,12 @@ func show_message(i: int, text: String, speak := true, log := true, voiced := tr
 	if text == "":
 		return
 	var b: CharacterBody3D = game.crew[i]
-	var l: Label3D
+	var l: Kuplat.Kupla
 	if _bubbles.has(i):
 		l = _bubbles[i][0]
+		l.aseta(text)
 	else:
-		l = Label3D.new()
-		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		l.font_size = 40
-		l.pixel_size = 0.0035
-		l.outline_size = 16
-		l.outline_modulate = Color(0.02, 0.02, 0.03, 0.95)
-		l.modulate = Color(1.6, 1.6, 1.5)  # sävykartoitus himmentää valkoisen harmaaksi
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.width = 520
-		l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-		l.no_depth_test = true  # näkyy myös seinän ja katon takaa
-		b.add_child(l)
-	l.text = text
+		l = kuplat.uusi(b, text)
 	_bubbles[i] = [l, clampf(4.0 + text.length() * 0.08, 5.0, 12.0)]
 	if speak:
 		if voiced:
@@ -244,28 +237,15 @@ func _process(delta: float) -> void:
 	for i in _bubbles.keys():
 		var e: Array = _bubbles[i]
 		e[1] -= delta
-		var l: Label3D = e[0]
+		var l: Kuplat.Kupla = e[0]
 		var b: CharacterBody3D = game.crew[i]
 		# Oma kupla ei näy silmien kohdalla FPS-kuvakulmassa; sisällä olevan kupla ei näy seinien läpi.
-		# Autossa istuvan kupla seuraa autoa (hahmo itse on piilossa), ja päällekkäiset kuplat porrastetaan.
+		# Autossa istuvan kupla seuraa autoa (hahmo itse on piilossa); päällekkäiset kuplat porrastaa kuplat.gd.
 		var riding: bool = b.hidden_inside and b.global_position.distance_to(game.car.global_position) < 4.0
-		var home: Node = game.car if riding else b
-		if l.get_parent() != home:
-			l.reparent(home, false)
-		if riding:
-			l.visible = not (b.is_player and CamCtl.fps)
-			l.position = Vector3(0, 2.7 + 0.45 * i, 0)
-		else:
-			l.visible = not (b.is_player and CamCtl.fps) and not b.hidden_inside
-			l.position = Vector3(0, 1.75 if b.pose.begins_with("Sitting") else 2.45, 0)
+		l.kohde = game.car if riding else b
+		l.korkeus = 1.9 if riding else (1.45 if b.pose.begins_with("Sitting") else 2.1)
+		l.nayta = not bubbles_hidden and not (b.is_player and CamCtl.fps) and (riding or not b.hidden_inside)
 		l.modulate.a = clampf(e[1], 0.0, 1.0)
-		# Kauempaa kupla kasvaa, jotta sen erottaa vielä pihan toiselta laidalta.
-		var cam := get_viewport().get_camera_3d()
-		if cam != null:
-			l.scale = Vector3.ONE * clampf(l.global_position.distance_to(cam.global_position) / 6.0, 1.0, 4.0)
-		l.outline_modulate.a = l.modulate.a * 0.95
-		if bubbles_hidden:
-			l.visible = false
 		if e[1] <= 0.0:
 			l.queue_free()
 			_bubbles.erase(i)

@@ -16,11 +16,20 @@ var yaw := 0.0  # poikkeama suunnasta, jonne pelaaja katsoo
 var pitch := -0.12
 var _idle := 99.0
 var need_mouse := false  # minipeli tähtää hiirellä asetuksesta riippumatta
+var _lukituslupa := true  # selaimessa: lukitusta saa pyytää (uusi klikkaus tai näppäin edellisen pyynnön jälkeen)
 var free_mouse := false  # minipeli käyttää näkyvää kursoria (esim. PA-johtojen kytkentä)
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+## Selain antaa lukita hiiren vain pelaajan klikkauksesta tai näppäimestä. Ilman tätä hylättyä pyyntöä toistettaisiin joka
+## ruudulla, ja konsoliin kertyisi tuhansia virheitä (#33).
+func _input(event: InputEvent) -> void:
+	if (event is InputEventMouseButton or (event is InputEventKey and event.physical_keycode != KEY_ESCAPE)) \
+			and event.is_pressed() and not event.is_echo():
+		_lukituslupa = true
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -57,6 +66,10 @@ func _process(delta: float) -> void:
 		if free_mouse:
 			want = Input.MOUSE_MODE_VISIBLE
 		if Input.mouse_mode != want:
+			if want == Input.MOUSE_MODE_CAPTURED and OS.has_feature("web"):
+				if not _lukituslupa:
+					return
+				_lukituslupa = false
 			Input.mouse_mode = want
 
 

@@ -24,7 +24,7 @@ const Reitti := preload("res://scripts/reitti.gd")
 
 const DATA := "res://assets/map/kohteet.json"
 ## Maansiirrot järjestyksessä (skriptin staattinen terraform).
-const TERRAFORM := ["mokki", "ranta", "rantatennis", "majavapallo", "happybeach", "reitti"]
+const TERRAFORM := ["mokki", "ranta", "rantatennis", "majavapallo", "happybeach", "reitti", "satama"]
 const NEAR_CHUNK := 100.0
 const NEAR_VIEW := 650.0   # tarkka maastoverkko tähän asti, kauempana kaukoverkko
 const FAR_CHUNK := 640.0

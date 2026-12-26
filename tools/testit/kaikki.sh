@@ -12,6 +12,9 @@ RINN=${RINN:-3}
 AIKARAJA=${AIKARAJA:-900}
 mkdir -p $LOKIT
 rm -f $LOKIT/*.log $LOKIT/*.exit
+# Jokaisella testillä on oma kotikansio (HOME): rinnakkaiset testit eivät sotke toistensa tallennuksia eivätkä pelaajan omia (#40).
+KODIT=$(mktemp -d ${TMPDIR:-/tmp}/norpat_kodit.XXXXXX)
+trap 'rm -rf "$KODIT"' EXIT
 G=(godot --headless --fixed-fps 60 --path .)
 
 jobs_list=()
@@ -30,7 +33,8 @@ fi
 
 aja() {  # nimi|komento
   local name=${1%%|*} cmd=${1#*|}
-  perl -e "alarm $AIKARAJA; exec @ARGV" zsh -c "$cmd" > $LOKIT/$name.log 2>&1
+  mkdir -p $KODIT/$name
+  HOME=$KODIT/$name perl -e "alarm $AIKARAJA; exec @ARGV" zsh -c "$cmd" > $LOKIT/$name.log 2>&1
   echo $? > $LOKIT/$name.exit
 }
 

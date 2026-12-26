@@ -51,4 +51,5 @@ func _process(_d: float) -> bool:
 	check(main._interaction().get("text", "").find("Viinakätkö") >= 0, "kätkö toimii kuten muut")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(ok_k.SAVE_PATH))
 	print("Kätkötesti valmis, virheitä: %d" % fails)
+	quit(1 if fails > 0 else 0)
 	return true

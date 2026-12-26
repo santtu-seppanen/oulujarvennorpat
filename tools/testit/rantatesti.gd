@@ -95,6 +95,7 @@ func _process(delta: float) -> bool:
 	clock += delta
 	if main == null or main.get_script() == null:
 		print("VIKA peli ei käynnisty")
+		quit(1 if fails > 0 else 0)
 		return true
 	var t := clock - ts
 	var p: CharacterBody3D = main.player
@@ -170,8 +171,10 @@ func _process(delta: float) -> bool:
 			if t > 2.0:
 				check(p.swimming, "uidaan")
 				print("vikoja %d" % fails)
+				quit(1 if fails > 0 else 0)
 				return true
 	if clock > 240.0:
 		check(false, "aikaraja (vaihe %d)" % step)
+		quit(1 if fails > 0 else 0)
 		return true
 	return false

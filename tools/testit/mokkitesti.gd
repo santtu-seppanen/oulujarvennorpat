@@ -90,5 +90,6 @@ func _process(_delta: float) -> bool:
 						n += 1
 			check(n >= 2, "tietokoneen hahmot touhuavat")
 			print("vikoja %d" % fails)
+			quit(1 if fails > 0 else 0)
 			return true
 	return false

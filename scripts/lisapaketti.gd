@@ -11,12 +11,21 @@ const MUSIC := "res://assets/music/oulujarven_norpat.mp3"
 const PAKETIT := ["musiikki.pck", "lisa.pck"]
 const Latausaika := preload("res://scripts/latausaika.gd")
 
+## Paketit haetaan selaimen fetchillä, ei HTTPRequestilla: GitHub Pages lähettää ne gzipattuina ja selain purkaa ne itse, mutta
+## HTTPRequest purkaisi datan uudelleen tai katkaisisi sen Content-Lengthin (pakattu koko) kohdalta (#28).
+const HAKU := """window.norpatHae = function (url, valmis) {
+	fetch(url).then(function (r) {
+		if (!r.ok) { throw new Error('HTTP ' + r.status); }
+		return r.arrayBuffer();
+	}).then(function (b) { valmis('', b); }, function (e) { valmis(String(e), null); });
+}"""
+
 signal valmistui
 signal musiikki_valmis
 
 static var _valmis := false
 static var _tarkistettu := false
-var _http: HTTPRequest
+var _haettu: JavaScriptObject  # viite pidettävä tallessa, muuten takaisinkutsu katoaa
 var _yritys := 0
 var _nyt := 0  # ladattava paketti (PAKETIT)
 
@@ -33,10 +42,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # päävalikko pysäyttää puun; lataus etenee silti
 	if valmis() or not OS.has_feature("web"):
 		return
-	_http = HTTPRequest.new()
-	_http.use_threads = false
-	add_child(_http)
-	_http.request_completed.connect(_done)
+	JavaScriptBridge.eval(HAKU)
+	_haettu = JavaScriptBridge.create_callback(_done)
 	_aloita()
 
 
@@ -44,21 +51,26 @@ func _aloita() -> void:
 	_yritys += 1
 	var base := str(JavaScriptBridge.eval("location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '')"))
 	Latausaika.merkitse("%s alkaa" % PAKETIT[_nyt])
-	_http.download_file = _local()
-	var err := _http.request(base + PAKETIT[_nyt])
-	if err != OK:
-		_uudelleen()
+	JavaScriptBridge.get_interface("window").norpatHae(base + PAKETIT[_nyt], _haettu)
 
 
 func _local() -> String:
 	return "/tmp/norpat_" + str(PAKETIT[_nyt])
 
 
-func _done(result: int, code: int, _h: PackedStringArray, _b: PackedByteArray) -> void:
-	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-		push_warning("Lisäpaketin lataus epäonnistui (%d, HTTP %d), yritetään uudelleen" % [result, code])
+## args: [virhe tai "", ArrayBuffer]
+func _done(args: Array) -> void:
+	if str(args[0]) != "":
+		push_warning("Lisäpaketin lataus epäonnistui (%s), yritetään uudelleen" % args[0])
 		_uudelleen()
 		return
+	var f := FileAccess.open(_local(), FileAccess.WRITE)
+	if f == null:
+		push_error("Lisäpakettia ei voitu tallentaa (%s)" % _local())
+		_uudelleen()
+		return
+	f.store_buffer(JavaScriptBridge.js_buffer_to_packed_byte_array(args[1]))
+	f.close()
 	if not ProjectSettings.load_resource_pack(_local(), false):
 		push_error("Lisäpakettia ei voitu ottaa käyttöön (%s)" % _local())
 		_uudelleen()

@@ -10,6 +10,7 @@ extends Node3D
 ## Kehys: alueen solmu on kierretty niin, että paikallinen +X on a (hiekkarannan suuntaan kaakkoon) ja -Z on b
 ## (järvelle), y on alueen tasosta (pad_y) ylöspäin. Ks. Reitti.cw ja Reitti.wc.
 
+const Kuplat := preload("res://scripts/kuplat.gd")
 const B := preload("res://scripts/build.gd")
 const Latausaika := preload("res://scripts/latausaika.gd")
 const Lisapaketti := preload("res://scripts/lisapaketti.gd")
@@ -412,7 +413,8 @@ var disco_on := 0.0  # sekuntia, kunnes disko sammuu (jukeboksi tai karaoke)
 var sinikka: Node3D
 var _seurue: Array[Node3D] = []
 var _bartender: Node3D
-var _bubbles := {}  # hahmo -> [Label3D, aika]
+var _kuplat: Kuplat
+var _bubbles := {}  # hahmo -> [Kupla, aika]
 var _chat_t := 6.0
 var _t := 0.0
 
@@ -515,17 +517,10 @@ func say(who: Node3D, text: String, t := 3.4) -> void:
 		return
 	if _bubbles.has(who):
 		_bubbles[who][0].queue_free()
-	var l := Label3D.new()
-	l.text = text
-	l.font_size = 30
-	l.pixel_size = 0.0045
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = true
-	l.modulate = Color(1, 1, 0.85)
-	l.outline_size = 8
-	l.position = Vector3(0, 2.15, 0)
-	who.add_child(l)
-	_bubbles[who] = [l, t]
+	if _kuplat == null:
+		_kuplat = Kuplat.new()
+		add_child(_kuplat)
+	_bubbles[who] = [_kuplat.uusi(who, text, Color(1, 1, 0.85)), t]
 
 
 func set_screen(text: String) -> void:

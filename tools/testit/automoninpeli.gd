@@ -43,8 +43,8 @@ func _process(delta: float) -> bool:
 			car.net_apply([car.global_position.x + t * 5.0, car.global_position.z, car.rotation.y, 5.0, 0.0])
 			if t > 0.5 and not main.chat._bubbles.is_empty() and not _bub:
 				_bub = true
-				var l: Label3D = main.chat._bubbles[main.player_index][0]
-				check(l.get_parent() == car and l.visible, "kyydissä puhekupla näkyy auton päällä")
+				var l = main.chat._bubbles[main.player_index][0]
+				check(l.kohde == car and l.nayta, "kyydissä puhekupla näkyy auton päällä")
 			if t > 2.0:
 				check(car.global_position.x > 5.0 and p.global_position.distance_to(car.global_position) < 2.0, "pelaaja seuraa autoa")
 				main._remote_ride(false)

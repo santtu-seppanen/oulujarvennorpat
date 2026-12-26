@@ -208,6 +208,37 @@ func _side_pier() -> void:
 	_lamp(SIDE_U, SIDE_V.y - 0.6)
 
 
+## Nostoramppi: keskilinja u, väli v (rannalta veteen), korkeudet alussa ja lopussa sekä leveys.
+const RAMP_U := 7.5
+const RAMP_V := Vector2(-1.0, 7.0)
+const RAMP_Y := Vector2(1.93, -0.55)
+const RAMP_W := 3.4
+
+
+static func _ramp_y(v: float) -> float:
+	return lerpf(RAMP_Y.x, RAMP_Y.y, (v - RAMP_V.x) / (RAMP_V.y - RAMP_V.x))
+
+
+## Rampin luiska rantapenkan läpi ennen maaston rakentamista (world.gd TERRAFORM).
+static func terraform() -> void:
+	var g := Terrain.near
+	if g == null:
+		return
+	var hs := g.heights
+	var c := w2(RAMP_U, (RAMP_V.x + RAMP_V.y) * 0.5)
+	var r := 9.0
+	for j in range(int((c.y - r + g.half) / g.step), int((c.y + r + g.half) / g.step) + 1):
+		for i in range(int((c.x - r + g.half) / g.step), int((c.x + r + g.half) / g.step) + 1):
+			var u := -g.half + i * g.step - ORIGIN.x
+			var v := ORIGIN.y - (-g.half + j * g.step)
+			if v < RAMP_V.x or v > RAMP_V.y + g.step:
+				continue
+			var k := j * g.n + i
+			var pohja := minf(hs[k], _ramp_y(v) - 0.05)
+			hs[k] = lerpf(pohja, hs[k], smoothstep(RAMP_W * 0.5 + g.step * 0.7, RAMP_W * 0.5 + g.step * 1.6, absf(u - RAMP_U)))
+	g.heights = hs
+
+
 ## Rantaosa: venevaja, nostoramppi, telineet ja kumoon käännetyt veneet, tynnyrit, pumppu.
 func _land() -> void:
 	# Venevaja tien länsipuolella (punamullattu, harjakatto).
@@ -222,10 +253,13 @@ func _land() -> void:
 	B.box(self, Vector3(1.8, 2.0, 0.08), Vector3(wb.x, gy + 1.0, wb.y + 2.14), Color(0.94, 0.94, 0.9), false)  # portti järvelle päin
 	B.box(self, Vector3(0.7, 0.7, 0.06), Vector3(wb.x + 2.2, gy + 1.6, wb.y + 2.13), Color(0.7, 0.85, 0.95), false)
 	# Nostoramppi: betonilaatta rannasta veteen.
-	for k in 6:
-		var wr := w2(8.0 + k * 1.8, -1.0 + k * 0.8)
-		var ry := Terrain.h(wr.x, wr.y)
-		B.box(self, Vector3(3.4, 0.14, 2.6), Vector3(wr.x, ry + 0.05, wr.y), Color(0.62, 0.62, 0.6), false)
+	# Kaltevat laatat peräkkäin penkan läpi leikatussa luiskassa (terraform); alin on veden alla (#37).
+	var ra := Vector3(ORIGIN.x + RAMP_U, _ramp_y(RAMP_V.x), ORIGIN.y - RAMP_V.x)
+	var rb := Vector3(ORIGIN.x + RAMP_U, _ramp_y(RAMP_V.y), ORIGIN.y - RAMP_V.y)
+	var fwd := (rb - ra).normalized()
+	for k in 5:
+		var slab := B.mesh(self, B.boxm(Vector3(RAMP_W, 0.16, ra.distance_to(rb) / 5.0 - 0.04)), ra.lerp(rb, (k + 0.5) / 5.0), Color(0.62, 0.62, 0.6))
+		slab.basis = Basis(Vector3.RIGHT, Vector3.RIGHT.cross(fwd), -fwd)
 	# Veneteline ja kumossa olevat soutuveneet.
 	for k in 2:
 		var wt := w2(-10.0 + k * 5.0, 4.0 - k * 1.5)

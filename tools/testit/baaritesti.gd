@@ -148,5 +148,6 @@ func _process(_d: float) -> bool:
 			check(not Hb.in_building(main.player.global_position), "ulkona ei sisällä")
 			check(not h.in_pocket(main.player.global_position), "ulkona ei taskussa")
 			print("Baaritesti valmis, virheitä: %d" % fails)
+			quit(1 if fails > 0 else 0)
 			return true
 	return false

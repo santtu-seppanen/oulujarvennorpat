@@ -70,6 +70,7 @@ func _process(delta: float) -> bool:
 	clock += delta
 	if main == null or main.get_script() == null:
 		print("VIKA peli ei käynnisty")
+		quit(1 if fails > 0 else 0)
 		return true
 	var t := now() - ts
 	var p: CharacterBody3D = main.player
@@ -188,8 +189,10 @@ func _process(delta: float) -> bool:
 				print("itäterassilta pitkospuita kohti: (%.2f, %.2f)" % [q.x, q.y])
 				check(q.x < 5.5 and q.y > -0.9, "itäterassilta ei pääse huussille eikä saunan taakse")
 				print("vikoja %d" % fails)
+				quit(1 if fails > 0 else 0)
 				return true
 	if now() > 120.0:
 		check(false, "aikaraja (vaihe %d)" % step)
+		quit(1 if fails > 0 else 0)
 		return true
 	return false

@@ -38,6 +38,10 @@ window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[gui]
+
+theme/default_font_generate_mipmaps=true
+
 [physics]
 
 3d/physics_engine="Jolt Physics"
@@ -55,4 +59,8 @@ anti_aliasing/quality/screen_space_aa=1
 lod_eye={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
+}
+puu_aukko={
+"type": "float",
+"value": 3.0
 }
