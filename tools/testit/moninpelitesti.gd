@@ -2,7 +2,8 @@ extends SceneTree
 ## Moninpelin testi (headless, kaksi konetta): käynnistä palvelin (cd server && npx wrangler dev) ja sitten
 ##   godot --headless --path . -s tools/testit/moninpelitesti.gd -- --rooli=host --huone=TESTI --palvelin=ws://localhost:8787
 ##   godot --headless --path . -s tools/testit/moninpelitesti.gd -- --rooli=vieras --huone=TESTI --palvelin=ws://localhost:8787
-## Host on Santtu ja kävelee, vieras on Marko ja soutaa kumivenettä. Kumpikin tarkistaa näkevänsä toisen liikkeet,
+## Host on Santtu ja kävelee, vieras on Marko ja soutaa kumivenettä. Kumpikin tarkistaa näkevänsä toisen liikkeet
+## (host lähettää todellisen paikkansa viestillä "testi_paikka", ja vieras vertaa siihen näkemäänsä),
 ## vieras lisäksi, että hostin tekoälyhahmot liikkuvat, kello on sama ja hostin keskusteluviesti tuli perille.
 ## Äänilinkki: host "puhuu" (testisignaali mikin kehyksinä, aanilinkki.gd feed) ja vieras kuulee sen; vieras
 ## mykistää mikkinsä, ja host näkee sen.
@@ -27,6 +28,8 @@ var step := 0
 var start := {}
 var heard_voice := false
 var _feed_t := 0.0
+var host_pos := Vector3.INF  # vieras: hostin ilmoittama todellinen paikka
+var _pos_t := 0.0
 
 
 func _initialize() -> void:
@@ -40,7 +43,12 @@ func _initialize() -> void:
 	load("res://scripts/main.gd").skip_menu = true
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
+	_listen.call_deferred()
 	t0 = Time.get_ticks_msec() / 1000.0
+
+
+func _listen() -> void:
+	main.mp.on("testi_paikka", func(d: Dictionary, _from: int) -> void: host_pos = Vector3(d.p[0], d.p[1], d.p[2]))
 
 
 func check(ok: bool, what: String) -> void:
@@ -87,6 +95,8 @@ func _process(_delta: float) -> bool:
 				if role == "host":
 					p.brain = Push.new()
 					p.brain.steer = 0.0
+					# Aloituspaikalta järvelle päin kaide on alle puolen metrin päässä: kävellään terassin poikki toiseen suuntaan.
+					p.rotation.y += PI
 					main.chat.say("Moro vieras!")
 				else:
 					mp.voice.set_muted(true)
@@ -103,7 +113,15 @@ func _process(_delta: float) -> bool:
 			if role == "host" and t - start.t > 2.0 and t - start.t < 8.0 and t - _feed_t >= 0.06:
 				_feed_t = t
 				mp.voice.feed(_speech())
-			if role != "host":
+			if role == "host":
+				# Pysähdytään hyvissä ajoin, jotta vieras vertaa paikallaan olevaan hahmoon.
+				if t - start.t > 6.0:
+					main.player.brain.throttle = 0.0
+				if t - _pos_t > 0.25:
+					_pos_t = t
+					var hp: Vector3 = main.player.global_position
+					mp.send({"t": "testi_paikka", "p": [hp.x, hp.y, hp.z]})
+			else:
 				var pr: Dictionary = mp.voice._peers.get(mp.net.host_id, {})
 				if pr.get("talk", 0.0) > 0.0 and "Santtu puhuu" in mp.voice._label.text:
 					heard_voice = true
@@ -142,7 +160,8 @@ func _verify() -> void:
 		check(o.boat == main.boat, "vieras näkyy veneessä")
 		check(main.boat.remote, "veneen tila tulee soutajalta")
 	else:
-		check(moved > 0.5, "hostin pelaaja liikkui")  # kävelee terassin kaiteeseen asti
+		check(moved > 1.0, "hostin pelaaja liikkui")
+		check(o.global_position.distance_to(host_pos) < 0.2, "hostin pelaaja on oikeassa paikassa: ero %.2f m" % o.global_position.distance_to(host_pos))
 		check(not main.boat.remote, "vieras soutaa itse")
 		var n := 0
 		for j in [2, 3]:

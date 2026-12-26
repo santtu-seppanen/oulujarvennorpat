@@ -7,7 +7,8 @@ extends SceneTree
 ## Tarkistetaan, että pallo kulkee koneelta toiselle: kummallakin sama ralli, lyöntimäärä kasvaa ja toisen
 ## koneen lyönnit näkyvät. Lopuksi vieras jättää lyömättä: molemmilla ralli päättyy samaan lyöntimäärään ja
 ## ennätykseen. Hostin tietokoneen hahmon puhe ja Jukan kahvihuuto näkyvät vieraallakin. Kentältä poistuttua
-## peli loppuu.
+## peli loppuu. Lähtöjärjestys sovitaan viesteillä (testi_jatkuu, testi_nahty), koska --fixed-fps-ajossa koneiden
+## pelikellot käyvät eri tahtia.
 
 const AiS := preload("res://scripts/ai.gd")
 const Terrain := preload("res://scripts/terrain.gd")
@@ -25,6 +26,9 @@ var seen_by := {}  # lyöjä -> lyöntejä
 var max_hits := 0
 var rally := 0
 var over_hits := -1
+var host_goes_on := false  # vieras: hostin ilmoituksen hetkellä peli jatkui ilman vierasta
+var asked := false
+var heard_other := false  # toisen koneen testiviesti tuli
 
 
 func _initialize() -> void:
@@ -39,6 +43,15 @@ func _initialize() -> void:
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	T = load("res://scripts/rantatennis.gd")
+	_listen.call_deferred()
+
+
+func _listen() -> void:
+	main.mp.on("testi_jatkuu", func(_d: Dictionary, _from: int) -> void:
+		host_goes_on = main.tennis.session and not main.tennis.spots.has(1)
+		heard_other = true
+		main.mp.send({"t": "testi_nahty"}))
+	main.mp.on("testi_nahty", func(_d: Dictionary, _from: int) -> void: heard_other = true)
 
 
 func check(ok: bool, what: String) -> void:
@@ -153,7 +166,11 @@ func _process(delta: float) -> bool:
 			next()
 		8:
 			# Vieras lähtee ensin kentältä, host perässä: sitten peli loppuu.
-			if t > (2.0 if role == "vieras" else 5.0):
+			if role == "host" and not asked and not tn.spots.has(1):
+				asked = true
+				check(tn.session and tn.active, "peli jatkuu, kun vieras lähti")
+				mp.send({"t": "testi_jatkuu"})
+			if (t > 2.0 if role == "vieras" else heard_other or t > 60.0):
 				if role == "vieras":
 					var heard := []
 					for e in main.chat._lines:
@@ -163,10 +180,10 @@ func _process(delta: float) -> bool:
 				p.global_position = Vector3(w.x, Terrain.h(w.x, w.y) + 0.2, w.y)
 				next()
 		9:
-			if t > 3.0:
+			if t > 3.0 and (role == "host" or heard_other or t > 60.0):
 				check(not tn.active, "oma pelaaja pois pelistä")
 				if role == "vieras":
-					check(tn.session and not tn.spots.has(1), "host jatkaa ilman vierasta")
+					check(host_goes_on, "host jatkaa ilman vierasta")
 				else:
 					check(not tn.session, "peli loppui")
 					var back := 0
@@ -176,7 +193,7 @@ func _process(delta: float) -> bool:
 					check(back == 2, "tietokoneen hahmot palasivat omiin puuhiinsa")
 				next()
 		10:
-			if t > 5.0:
+			if t > 5.0 and (role == "host" or not tn.session or t > 60.0):
 				if role == "vieras":
 					check(not tn.session, "hostin lähtö lopetti pelin vieraallakin")
 					# Kahvihuuto odotti pallopelin loppua (main.gd _coffee_call) ja lähti, kun host poistui kentältä.
