@@ -195,10 +195,12 @@ func _process(delta: float) -> bool:
 				if mj._server == main.player_index:
 					_to_spot()
 					mj.act()
-				if mj.hits >= 1:
-					_prev_hits = mj.hits
-					step = 4
-					ts = clock
+			# Syöttö lähti (pelaajan yllä tai tietokoneen itse): jatketaan rallia. Tarkistus myös lentotilassa, muuten tietokoneen
+			# syöttö jäi huomaamatta ja testi odotti aikarajaan asti (#27).
+			if mj.record < 10 and mj._state == "fly" and mj.hits >= 1:
+				_prev_hits = mj.hits
+				step = 4
+				ts = clock
 				return false
 			if mj.record >= 10 and (mj._state == "idle" or mj._state == "dead") and t > 1.0:
 				# Karkaava pallo päättää rallin: seuraavaksi syöttää kohde.

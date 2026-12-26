@@ -53,7 +53,9 @@ const LINES_NAP := ["Nyt päikkäreille!", "Kello on neljä – päikkäriaika."
 	"Päikkärit kutsuu, tuutteko?", "Pieni torkku ennen saunaa."]
 const LINES_JUKKA := ["Te nukutte, mä keitän kahvit.", "Ei mulle päikkäreitä – kahvia!"]
 var _prev := Vector3.INF  # viimeksi saavutettu reittipiste (jumista sinne takaisin)
-var _back_to := Vector3.INF  # piste, jonne jumista palattiin (kerran per reittiväli)
+var _back_to := Vector3.INF  # piste, jonne jumista palattiin
+var _backs := 0  # paluita tällä reittivälillä (enintään BACKS, sitten hyppy ja siirto)
+const BACKS := 3
 
 
 func _init(b: CharacterBody3D, m: Node3D, s: Node, n: String) -> void:
@@ -396,6 +398,9 @@ func _walk(delta: float) -> void:
 	var t: Vector3 = _path[0]
 	var d := Vector2(t.x - p.x, t.z - p.z)
 	var radius := 1.2 if body.swimming else 0.45
+	# Jumista palataan pisteeseen asti: oven pieleen jäänyt hahmo on jo 0,45 m:n päässä ja jatkaisi heti samaa seinää päin (#27).
+	if t == _back_to and not body.swimming:
+		radius = 0.15
 	# Toinen hahmo tiellä: väistetään sivuun; jos se seisoo itse reittipisteessä, piste on saavutettu.
 	var blocker: Node3D = null
 	for i in body.get_slide_collision_count():
@@ -432,8 +437,9 @@ func _walk(delta: float) -> void:
 	_last = p
 	# Jumissa (esim. tönäisty oven vierestä seinää vasten): ensin takaisin edelliseen reittipisteeseen, sitten
 	# hyppy ja lopulta siirto seuraavaan pisteeseen.
-	if _stuck > 1.5 and _back_to == Vector3.INF and _prev != Vector3.INF:
+	if _stuck > 1.5 and _backs < BACKS and t != _back_to and _prev != Vector3.INF:
 		_back_to = _prev
+		_backs += 1
 		_path.push_front(_prev)
 		_stuck = 0.0
 		return
@@ -449,6 +455,7 @@ func _reached() -> void:
 	_prev = _path.pop_front()
 	if _prev != _back_to:
 		_back_to = Vector3.INF
+		_backs = 0
 
 
 ## Uusi reitti: vanhat jumitiedot pois.
@@ -456,6 +463,7 @@ func _set_path(path: Array) -> void:
 	_path = path
 	_prev = Vector3.INF
 	_back_to = Vector3.INF
+	_backs = 0
 
 
 func _arrive() -> void:

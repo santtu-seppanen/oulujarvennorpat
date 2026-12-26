@@ -545,8 +545,8 @@ primitiivimeshit (laatikko, sylinteri, pallo) jaetaan, järjestelmäfontit ovat 
 fonttikoolla. Käynnistys ~3,7 s -> ~1,9 s (headless), ja teiden ensimmäinen laskenta 1,9 s -> 0,2 s; vaiheiden kestot: `godot --path . -- --ajastus`
 (selaimessa `console.table(norpatLataus)`). Äänitteet ladataan ensimmäisellä käyttökerralla (`audio.gd`).
 
-**Selainversion paketit:** ennen peliä ladataan vain `index.pck` (n. 32 Mt). Tunnusmusiikki (`musiikki.pck`, 4 Mt) ja Happy Beachin
-väen rungot (`lisa.pck`, 27 Mt) tulevat taustalla tässä järjestyksessä (`scripts/lisapaketti.gd`, `tools/lisapaketti.gd`); valikon musiikki
+**Selainversion paketit:** ennen peliä ladataan vain `index.pck` (n. 27 Mt). Tunnusmusiikki (`musiikki.pck`, 4 Mt), nauhoitetut puheet
+(`puhe.pck`, 6 Mt; sitä ennen repliikit näkyvät vain kuplina) ja Happy Beachin väen rungot (`lisa.pck`, 27 Mt) tulevat taustalla tässä järjestyksessä (`scripts/lisapaketti.gd`, `tools/lisapaketti.gd`); valikon musiikki
 alkaa, kun paketti on tullut. Karttadata pyöristetään ennen pakkausta (korkeudet 1/128 m, puut 1/32 m, `tools/pakkaa_kartta.gd`),
 ja käyttämättömät äänet jätetään paketista pois (`export_presets.cfg`).
 

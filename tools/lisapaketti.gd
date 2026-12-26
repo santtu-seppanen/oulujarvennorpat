@@ -1,5 +1,5 @@
 extends SceneTree
-## Selainversion taustapaketit (scripts/lisapaketti.gd PAKETIT) kansioon: musiikki.pck (tunnusmusiikki) ja lisa.pck: porukan ulkopuoliset MPFB-rungot (+ _lisa) ja niiden ihot
+## Selainversion taustapaketit (scripts/lisapaketti.gd PAKETIT) kansioon: musiikki.pck (tunnusmusiikki), puhe.pck (nauhoitetut repliikit) ja lisa.pck: porukan ulkopuoliset MPFB-rungot (+ _lisa) ja niiden ihot
 ## tuotuina (.godot/imported) ja .import-ohjauksineen pakettiin. Pääpaketista ne jätetään pois export_presets.cfg:n
 ## Web-esiasetuksen exclude_filterillä (pidä listat samoina; tämä tarkistaa sen).
 ## godot --headless --path . -s tools/lisapaketti.gd -- build/web
@@ -14,7 +14,12 @@ func _initialize() -> void:
 		sources.append("res://assets/characters/mpfb/%s_lisa.glb" % k)
 		sources.append("res://assets/characters/mpfb/tex/skin_%s.jpg" % k)
 	var ok := _pack(dir.path_join(L.PAKETIT[0]), [L.MUSIC])
-	ok = _pack(dir.path_join(L.PAKETIT[1]), sources) and ok
+	var puheet: Array[String] = []
+	for f in DirAccess.get_files_at(L.PUHE):
+		if f.ends_with(".ogg"):
+			puheet.append(L.PUHE + f)
+	ok = _pack(dir.path_join(L.PAKETIT[1]), puheet) and ok
+	ok = _pack(dir.path_join(L.PAKETIT[2]), sources) and ok
 	quit(0 if ok else 1)
 
 

@@ -1,6 +1,7 @@
 extends Node
 ## Selainversion taustalla ladattavat paketit (tools/lisapaketti.gd tekee ne pages.yml:ssä), järjestyksessä:
 ## - musiikki.pck: tunnusmusiikki (n. 4,4 Mt). Valikko ja saapumiskohtaus aloittavat sen, kun se on tullut (musiikki_valmis).
+## - puhe.pck: nauhoitetut repliikit (n. 6 Mt). Ennen sen tuloa puheet näkyvät vain kuplina (puhe.gd).
 ## - lisa.pck: porukan ulkopuoliset MPFB-rungot ja niiden ihot (Happy Beachin väki,
 ## stripparit, Sinikka), n. 25 Mt. Happy Beach odottaa sitä ennen
 ## rakentumista (happybeach.gd start_build). Työpöytäversiossa ja editorissa kaikki on jo paketissa.
@@ -8,7 +9,8 @@ extends Node
 ## Pääpaketista pois jätetyt rungot (porukka käyttää m_norm ja m_heavy).
 const KINDS := ["f_bust", "f_heavy", "f_norm", "f_old", "f_sinikka", "f_slim", "f_strippari", "m_old", "m_slim"]
 const MUSIC := "res://assets/music/oulujarven_norpat.mp3"
-const PAKETIT := ["musiikki.pck", "lisa.pck"]
+const PUHE := "res://assets/puhe/"
+const PAKETIT := ["musiikki.pck", "puhe.pck", "lisa.pck"]
 const Latausaika := preload("res://scripts/latausaika.gd")
 
 ## Paketit haetaan selaimen fetchillä, ei HTTPRequestilla: GitHub Pages lähettää ne gzipattuina ja selain purkaa ne itse, mutta
@@ -94,7 +96,7 @@ func _seuraava() -> void:
 
 func _uudelleen() -> void:
 	if _yritys >= 8:
-		if _nyt == 0:
-			_seuraava()  # ilman musiikkia pärjätään, väkeä tarvitaan
+		if _nyt < PAKETIT.size() - 1:
+			_seuraava()  # ilman musiikkia ja puhetta pärjätään, väkeä tarvitaan
 		return
 	get_tree().create_timer(2.0 * _yritys).timeout.connect(_aloita)
