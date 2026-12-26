@@ -94,6 +94,7 @@ func _ready() -> void:
 		n.visible = false
 	for zl in _zzz:
 		zl.visible = false
+	B.merge(self)
 	process_mode = Node.PROCESS_MODE_DISABLED
 
 

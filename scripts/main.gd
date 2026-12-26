@@ -13,6 +13,7 @@ const Ambience := preload("res://scripts/ambience.gd")
 const Compass := preload("res://scripts/compass.gd")
 const Minimap := preload("res://scripts/minimap.gd")
 const MapView := preload("res://scripts/map_view.gd")
+const HintBar := preload("res://scripts/hint_bar.gd")
 const Menu := preload("res://scripts/menu.gd")
 const Sun := preload("res://scripts/sun.gd")
 const Porukka := preload("res://scripts/porukka.gd")
@@ -46,6 +47,8 @@ const Tarjoilupoyta := preload("res://scripts/tarjoilupoyta.gd")
 const Loppu := preload("res://scripts/loppu.gd")
 const Grilli := preload("res://scripts/grilli.gd")
 const Nuotio := preload("res://scripts/nuotio.gd")
+const Pyyhkeet := preload("res://scripts/pyyhkeet.gd")
+const Kalastus := preload("res://scripts/kalastus.gd")
 const Makkara := preload("res://scripts/makkara.gd")
 const Muistelu := preload("res://scripts/muistelu.gd")
 const Ohje := preload("res://scripts/ohje.gd")
@@ -98,7 +101,6 @@ var pissa: Node3D  # rinteeseen virtsaaminen pitkospuilla (rinnepissa.gd)
 var wc: CanvasLayer = null  # huussin minipeli käynnissä (wc_game.gd)
 var _sytytys_for := "sauna"  # mitä sytytysminipeli sytyttää: "sauna" | "nuotio"
 var sytytys: CanvasLayer = null  # saunan sytytys käynnissä (sytytys_game.gd)
-var siima_found := false  # siimakela löydetty alamökin itäpuolelta: pajatson siimahuijaus (pajatso_game.gd)
 var tennis: Node3D  # Spartan pinkiponki ylämökin edessä (rantatennis.gd)
 var majava: Node3D  # majavapallo pinkipongin kentän vieressä (majavapallo.gd)
 var heittely: Node3D  # amerikanpallo: heittely vedessä (amerikanpallo.gd)
@@ -110,6 +112,8 @@ var grilli: Node  # Markon pihvit grillikatoksessa (grilli.gd)
 var saapuminen: Node  # saapumiskohtaus uuden pelin alussa (saapuminen.gd)
 var nuotio: Node  # nuotiopaikka rannalla (nuotio.gd)
 var makkara: Node  # makkaranpaisto nuotiolla (makkara.gd)
+var pyyhkeet: Node3D  # omat pyyhkeet naulakossa alamökin ulkoseinällä (pyyhkeet.gd)
+var kalastus: Node3D  # vapa ja kalastus laiturilta tai kumiveneestä (kalastus.gd)
 var ohje: Node  # minipelien ohjeruutu (ohje.gd)
 var muistelu: Node  # "Muistatko kun" -tarinat nuotiolla (muistelu.gd)
 var lautapeli: Node  # lautapelien valinta ja ysäritrivia keittiön pöydässä (lautapeli.gd)
@@ -153,13 +157,13 @@ var _drunk_fx: ColorRect
 var _was_out := false
 ## Minipeleissä katsotaan silmistä: lauteilta kiukaalle, hellalla pannuun, pöydässä kortteihin (kallistus).
 const ACTIVITY_PITCH := {"sauna": -0.3, "kokkaus": -0.9, "kahvi": -0.9, "kortit": -0.42, "baari": -0.1, "grilli": -0.5,
-	"makkara": -0.5, "muistelu": -0.45, "lautapeli": -0.42, "afrikka": -0.42}
+	"makkara": -0.5, "kalastus": -0.2, "muistelu": -0.45, "lautapeli": -0.42, "afrikka": -0.42}
 const LOOK_YAW := 1.9  # pöydässä ja lauteilla katse kääntyy näin paljon sivulle (A/D, hiiren oikea nappi)
 var boat: CharacterBody3D
 var _amb: Node
 var _mm: Control
 var _clock: Label
-var _prompt: Label
+var _prompt: Control  # toimintovihje näppäinhattuina (hint_bar.gd)
 
 
 func _ready() -> void:
@@ -198,6 +202,7 @@ func _ready() -> void:
 	add_child(_amb)
 	_build_hud()
 	choose_character(0)
+	Latausaika.merkitse("HUD")
 	mp = Moninpeli.new()
 	mp.game = self
 	add_child(mp)
@@ -218,12 +223,19 @@ func _ready() -> void:
 	kahvi = Kahvi.new()
 	kahvi.game = self
 	add_child(kahvi)
+	Latausaika.merkitse("sauna, kokkaus, kahvi")
 	grilli = Grilli.new()
 	grilli.game = self
 	add_child(grilli)
 	nuotio = Nuotio.new()
 	nuotio.game = self
 	add_child(nuotio)
+	pyyhkeet = Pyyhkeet.new()
+	pyyhkeet.game = self
+	add_child(pyyhkeet)
+	kalastus = Kalastus.new()
+	kalastus.game = self
+	add_child(kalastus)
 	makkara = Makkara.new()
 	makkara.game = self
 	add_child(makkara)
@@ -245,14 +257,17 @@ func _ready() -> void:
 	muskelivene.game = self
 	muskelivene.moorings = [world.satama.harbor, Happybeach.jetty_mooring()]
 	add_child(muskelivene)
+	Latausaika.merkitse("minipelit, muskelivene")
 	muskelivene.place(0)
 	muskelivene.docked.connect(_motorboat_docked)
 	muskelivene.arrived.connect(func(idx: int) -> void: muskelivene.dock(idx))
 	mustikat = Mustikat.new()
 	mustikat.game = self
 	add_child(mustikat)
+	Latausaika.merkitse("mustikat")
 	_nap_scene = Paikkarit.new()
 	add_child(_nap_scene)
+	Latausaika.merkitse("päikkärikohtaus")
 	# Tietokoneen hahmojen puheet (esim. klo 16 "päikkäreille!") kuplina.
 	world.mokki.talk.connect(func(who: String, text: String) -> void:
 		for j in Porukka.CREW.size():
@@ -288,10 +303,12 @@ func _ready() -> void:
 	frisbee = Frisbee.new()
 	frisbee.game = self
 	add_child(frisbee)
+	Latausaika.merkitse("korttipeli, pallopelit")
 	ballgames = [tennis, heittely, majava, frisbee]
 	retki = Tutkimusmatka.new()
 	retki.game = self
 	add_child(retki)
+	Latausaika.merkitse("tutkimusmatka")
 	baari = Baari.new()
 	baari.game = self
 	add_child(baari)
@@ -310,15 +327,21 @@ func _ready() -> void:
 	saapuminen = Saapuminen.new()
 	saapuminen.game = self
 	add_child(saapuminen)
+	Latausaika.merkitse("baari, oodi, tarina, saapuminen")
 	_menu = Menu.new()
 	_menu.game = self
 	add_child(_menu)
+	Latausaika.merkitse("valikko")
 	Settings.changed.connect(_apply_settings)
 	_apply_settings()
 	Latausaika.merkitse("main valmis")
 	get_tree().process_frame.connect(func() -> void:
 		Latausaika.merkitse("ensimmäinen ruutu")
-		add_child(Lisapaketti.new()), CONNECT_ONE_SHOT)
+		var paketit := Lisapaketti.new()
+		paketit.musiikki_valmis.connect(func() -> void:
+			_menu.music_ready()
+			saapuminen.music_ready())
+		add_child(paketit), CONNECT_ONE_SHOT)
 	if skip_menu:
 		skip_menu = false
 		_start_play()
@@ -415,7 +438,7 @@ func _process(delta: float) -> void:
 	if state == "menu" and not _menu.visible:
 		_start_play()
 	# Minipelissä A/D kääntää katsetta (hahmo istuu paikallaan), esim. pöydässä muita pelaajia kohti.
-	if activity != "" and not activity in ["makkara", "muistelu"] and not (activity == "baari" and baari.in_game) and not Chat.typing and not get_tree().paused:
+	if activity != "" and not activity in ["makkara", "muistelu", "kalastus"] and not (activity == "baari" and baari.in_game) and not Chat.typing and not get_tree().paused:
 		var turn := Input.get_axis("right", "left")
 		if turn != 0.0:
 			CamCtl.yaw = clampf(CamCtl.yaw + turn * 1.6 * delta, -LOOK_YAW, LOOK_YAW)
@@ -529,7 +552,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Vapaalla kursorilla (korttipöytä) hiiren oikea nappi pohjassa katsellaan ympärille.
 		CamCtl.yaw = clampf(CamCtl.yaw - event.relative.x * 0.005, -LOOK_YAW, LOOK_YAW)
 		CamCtl.pitch = clampf(CamCtl.pitch - event.relative.y * 0.005, -1.1, 0.5)
-	elif event.is_action_pressed("drink") and player.boat != null:
+	elif event.is_action_pressed("drink") and activity == "" and kalastus.can_start():
+		start_activity("kalastus")  # vapa mukana laiturilla tai kumiveneessä
+	elif event.is_action_pressed("drink") and activity == "" and player.boat != null:
 		retki.toggle()  # veneessä Q: tutkimusmatka viinakätkölle
 	elif event.is_action_pressed("drink") and activity == "" and tarjoilu.near(player.global_position):
 		if tarjoilu.pihvit > 0:  # Q tarjoilupöydällä: syö pihvi tai pyttipannua
@@ -551,20 +576,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_start_wc("kakkonen")
 	elif event.is_action_pressed("drink") and activity == "" and _can_act() and Mokki.at_cabin_wardrobe(player.global_position):
 		_toggle_dress()  # Q käy vaatekaapilla siinä missä E
-
-
-func _near_siima() -> bool:
-	if player.pose == "Sammunut" or player.boat != null:
-		return false
-	var s: Vector3 = world.mokki.siima_pos
-	var p := player.global_position
-	return Vector2(p.x - s.x, p.z - s.z).length() < 1.3 and p.y > Mokki.DY - 0.3 and p.y < Mokki.DY + 1.2
-
-
-func _take_siima() -> void:
-	siima_found = true
-	Sfx.play("pickup", -6.0)
-	toast("Siimakela halkovajan takaa! Happy Beachin pajatsossa siima solmitaan kolikkoon (nappi SIIMA).", 5.0)
 
 
 # --- Kätköt: saunan takana rinteessä, rannan rinteessä (ranta.gd) ja tutkimusmatkan kätkö (tutkimusmatka.gd) ----
@@ -947,7 +958,7 @@ func _wc_result(mode: String, r: Dictionary) -> void:
 
 func _activity_node() -> Node:
 	return {"sauna": sauna, "kokkaus": kokkaus, "kahvi": kahvi, "kortit": kortit, "baari": baari, "grilli": grilli,
-		"makkara": makkara, "muistelu": muistelu, "lautapeli": lautapeli, "afrikka": afrikka}.get(activity, null)
+		"makkara": makkara, "kalastus": kalastus, "muistelu": muistelu, "lautapeli": lautapeli, "afrikka": afrikka}.get(activity, null)
 
 
 func start_activity(a: String) -> void:
@@ -1012,6 +1023,13 @@ func _toggle_dress() -> void:
 
 
 
+## Oma pyyhe naulasta lanteille tai takaisin (pyyhkeet.gd).
+func _toggle_towel() -> void:
+	player.towel = not player.towel
+	Sfx.play("cloth", -6.0)
+	toast("Pyyhe lanteilla." if player.towel else "Pyyhe naulassa.", 2.0)
+
+
 ## Takaisin mökillä: tietokoneen hahmo käy ylämökissä riisuutumassa (ai.gd change_clothes).
 func _undress_ai(b: CharacterBody3D) -> void:
 	if b.dressed and b.brain != null:
@@ -1033,7 +1051,7 @@ func toast(text: String, secs := 3.0, queue := false) -> void:
 ## Mitä E tekee tässä kohdassa: {text, cb} (cb puuttuu, jos pelkkä vihje).
 func _interaction() -> Dictionary:
 	if _near_boat():
-		return {"text": "E: nouse kumiveneeseen", "cb": func() -> void: player.enter_boat(boat)}
+		return {"text": "E: nouse kumiveneeseen" + (" · Q: kalasta laiturilta" if kalastus.can_start() else ""), "cb": func() -> void: player.enter_boat(boat)}
 	if muskelivene.can_board(player.global_position) and player.boat == null and not player.hidden_inside:
 		return {"text": "E: nouse muskeliveneeseen (ajo Happy Beachin laituriin ja takaisin Äpätin venesatamaan · G: automaattiajo)",
 			"cb": _enter_motorboat}
@@ -1057,8 +1075,17 @@ func _interaction() -> Dictionary:
 			return {"text": "Happy Beachin ravintola on kiinni (%s)" % Happybeach.open_text(lt)}
 		return {"text": "E: sisään Happy Beachin ravintolaan (baari, karaoke, tanssi, pelit)",
 			"cb": func() -> void: world.happy.enter(door)}
-	if not siima_found and _near_siima():
-		return {"text": "E: poimi siimakela (kelan pitäisi sopia pajatson kolikkoon)", "cb": _take_siima}
+	if kalastus.can_start():
+		return {"text": "E: kalasta laiturilta", "cb": func() -> void: start_activity("kalastus")}
+	if player.boat == null and pyyhkeet.near(player.global_position, player_index):
+		if player.dressed:
+			return {"text": "Oma pyyhe naulassa – riisuudu ensin ylämökin vaatekaapilla"}
+		return {"text": "E: ripusta pyyhe naulaan" if player.towel else "E: kiedo pyyhe lanteille", "cb": _toggle_towel}
+	if kalastus.near_home(player.global_position):
+		if kalastus.holder < 0:
+			return {"text": "E: ota vapa (kalastus laiturilta tai kumiveneestä)", "cb": kalastus.take}
+		if kalastus.has_rod():
+			return {"text": "E: laita vapa takaisin paikalleen", "cb": kalastus.put_back}
 	if _near_stash():
 		if _near_beach_stash():
 			return {"text": "Viinakätkö! E: olut · Q: huikka viinaa", "cb": _beer}
@@ -1143,6 +1170,8 @@ func _interaction() -> Dictionary:
 	if tarina.stash_unlocked and activity == "" and omat_katkot.can_build(player.global_position):
 		return {"text": "E: tee uusi viinakätkö tähän (%d/%d)" % [omat_katkot.spots.size() + 1, omat_katkot.MAX_COUNT],
 			"cb": _make_stash}
+	if kalastus.has_rod():
+		return {"text": "Vapa mukana: kalasta laiturilta (E) tai kumiveneestä (Q)"}
 	return {}
 
 
@@ -1622,13 +1651,15 @@ func _setup_environment() -> void:
 
 
 func _apply_settings() -> void:
-	var q: int = Settings.get_v("quality")
+	var q: int = Settings.taso()
 	_env.ssao_enabled = q >= 2
 	_env.ssil_enabled = q >= 3
 	_env.glow_enabled = q >= 2
 	_env.volumetric_fog_enabled = q >= 2  # auringonpaisteen valokiilat
 	sun.shadows_allowed = q >= 1
-	sun.max_shadow = [70.0, 70.0, 120.0, 180.0][q]
+	# Matalalla laadulla kaksi varjoaluetta neljän sijaan: varjojen piirtokutsut puolittuvat.
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q <= 1 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.max_shadow = [45.0, 45.0 if Settings.kevyt() else 70.0, 120.0, 180.0][q]
 	_sun.shadow_blur = [0.5, 0.5, 1.0, 1.5][q]
 	# Näkyvyysetäisyys: usva ja kameran kaukoraja (cam_ctl.gd) yhdessä; täydellä 9 km on entiset 250–5500 m.
 	var far: float = Settings.view_far()
@@ -1681,15 +1712,12 @@ func _build_hud() -> void:
 	_coords.position = Vector2(20, 52)
 	_clock = _label(_hud, 17)
 	_clock.position = Vector2(20, 100)
-	_prompt = _label(_hud, 22)
-	_prompt.anchor_left = 0.5
-	_prompt.anchor_right = 0.5
-	_prompt.anchor_top = 1.0
-	_prompt.anchor_bottom = 1.0
-	_prompt.offset_left = -300
-	_prompt.offset_right = 300
-	_prompt.offset_top = -90
-	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt = HintBar.new()
+	_prompt.compact = true
+	_prompt.bottom = 66.0
+	_prompt.right = Minimap.SIZE + 30.0
+	_prompt.left = 12.0
+	_hud.add_child(_prompt)
 	_drunk_label = _label(_hud, 15)
 	_drunk_label.position = Vector2(210, 76)
 	_drunk_label.add_theme_color_override("font_color", Color(1.0, 0.75, 0.35))
@@ -1811,7 +1839,8 @@ func _update_hud() -> void:
 		_prompt.text = "%d km/h · W/S kaasu ja jarru · A/D ohjaa · välilyönti käsijarru · G automaattiajo%s · H torvi · E pois" \
 			% [roundi(absf(car.speed) * 3.6), " (päällä)" if car.autopilot else ""]
 	elif player.boat != null:
-		_prompt.text = "W/S soutaa · A/D kääntää · E %s · %s" % ["veneestä" if retki.active else "nouse veneestä", retki.prompt()]
+		_prompt.text = "W/S soutaa · A/D kääntää · E %s · %s" % ["veneestä" if retki.active else "nouse veneestä",
+			"Q kalastaa" if kalastus.can_start() else retki.prompt()]
 	else:
 		_prompt.text = _interaction().get("text", "")
 	if _fps_label.visible:

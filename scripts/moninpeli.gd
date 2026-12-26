@@ -157,6 +157,7 @@ func _on_join(_id: int) -> void:
 		_send_time()
 		game.nuotio.send_state()  # liittyjä saa nuotion ja kiukaan tulen tilan
 		game.sauna.send_state()
+		game.kalastus.send_state()
 
 
 func _on_leave(id: int) -> void:

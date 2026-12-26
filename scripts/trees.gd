@@ -5,7 +5,7 @@ extends Node3D
 ##
 ## Puut piirretään MultiMesheinä, mutta paikat luetaan varjostimessa datatekstuurista (tree.gdshaderinc), joten
 ## GDScriptissä ei käydä puita läpi yksitellen. Kolme tasoa: lähellä korttilatvukset (foliage.gd; kuusella kaksi
-## tarkkuutta), keskimatkalla umpimuodot ja kaukana kevyet perusmuodot. Kaukotaso tehdään kerralla 512 m lohkoina,
+## tarkkuutta), keskimatkalla levypuut (puun kuva ristikkäisillä levyillä) ja kaukana kevyet perusmuodot. Kaukotaso tehdään kerralla 512 m lohkoina,
 ## keskitaso 128 m ja korttitaso 32 m lohkoina pelaajan ympärille sitä mukaa kuin hän liikkuu. Korttitasolla on
 ## pienet lohkot, koska varjostin kutistaa kauempana olevat puut vasta vertex-vaiheessa: mitä pienempi lohko, sitä
 ## tiukemmin moottori jättää kaukaiset lohkot kokonaan piirtämättä. Rungot törmäävät vain pelaajan lähellä olevien
@@ -26,16 +26,16 @@ const Tutkimusmatka := preload("res://scripts/tutkimusmatka.gd")
 const BIN := "res://assets/map/puut.bin"
 enum { PINE, SPRUCE, BIRCH, ASPEN, BUSH }
 const SPECIES := 5
-const NEAR_END := 95.0     # korttilatvukset tähän asti (puukohtaisesti varjostimessa)
-const MID_END := 520.0     # umpimuodot
+static var NEAR_END: float = 45.0 if Settings.kevyt() else 95.0  # korttilatvukset tähän asti (puukohtaisesti varjostimessa)
+static var MID_END: float = 330.0 if Settings.kevyt() else 520.0  # levypuut
 const FAR_END := 4200.0    # perusmuodot (usva peittää kauempana)
-const NEAR_HI_END := 40.0  # kuusen tarkka korttilatvus tähän asti, sen jälkeen harvempi (NEAR_END asti)
+static var NEAR_HI_END: float = 22.0 if Settings.kevyt() else 40.0  # kuusen tarkka korttilatvus tähän asti, sen jälkeen harvempi (NEAR_END asti)
 const NEAR_HALF_DIAG := 91.0  # 128 m lohkon puolikas lävistäjä: lohkon näkyvyys keskipisteestä
 const CARD_CHUNK := 32.0   # korttitason lohkon koko (neljäsosa keskitason lohkosta)
 const CARD_HALF_DIAG := 23.0
 const FAR_HALF_DIAG := 363.0
-const MID_RADIUS := 600.0  # keskitason lohkot rakennetaan tämän säteen sisälle
-const CARD_RADIUS := NEAR_END + 60.0  # korttitason lohkot rakennetaan tämän säteen sisälle
+static var MID_RADIUS: float = MID_END + 80.0  # keskitason lohkot rakennetaan tämän säteen sisälle
+static var CARD_RADIUS: float = NEAR_END + 60.0  # korttitason lohkot rakennetaan tämän säteen sisälle
 const COLLIDE_RADIUS := 12.0  # rungot törmäävät pelaajan tätä lähempänä
 const COLLIDE_POOL := 48     # törmäysmuotoja enintään kerralla
 const COLLIDE_STEP := 1.5    # törmäysmuodot päivitetään, kun pelaaja on liikkunut näin paljon
@@ -224,6 +224,8 @@ func _build_mid_chunk(k: Vector2i) -> Array:
 			continue
 		var mid := _mmi(_meshes.mid[sp], r, aabb)
 		mid.visibility_range_end = MID_END + NEAR_HALF_DIAG + 10.0
+		if Settings.kevyt():
+			mid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # varjot ulottuvat vain korttitason puihin
 		add_child(mid)
 		out.append(mid)
 	return out
@@ -366,6 +368,45 @@ static func _combine(parts: Array) -> ArrayMesh:
 	return am
 
 
+const MID_WIDTH := [1.05, 1.0, 1.05, 1.0, 1.1]  # levypuun puolileveys latvuksen säteinä lajeittain
+const MID_TEX := ["puu_manty", "puu_kuusi", "puu_koivu", "puu_koivu", "puu_koivu"]
+const MID_TINT := [Color(1.15, 1.15, 1.1), Color(1.0, 1.05, 1.0), Color(0.82, 1.0, 0.85), Color(0.7, 0.92, 0.78), Color(0.72, 0.9, 0.75)]
+
+
+func _levy_mat(sp: int, ref_h: float, ref_r: float) -> ShaderMaterial:
+	return _mat("res://shaders/tree_levy.gdshader", {"tex": load("res://assets/maasto/%s.webp" % MID_TEX[sp]), "savy": MID_TINT[sp]}, ref_h, ref_r)
+
+
+## Keskimatkan puu (kranaatinheitin-pelin levypuu): puun kuva kolmella ristikkäisellä levyllä ja vinot latvuslappeet, jotta puu
+## näyttää täydeltä myös ylhäältä. h = pituus, w = puolileveys. 24 kolmiota tai vähemmän.
+static func _levypuu(conifer: bool, h: float, w: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var quad := func(corners: Array, uvs: Array, normals: Array, shades: Array) -> void:
+		for i in [0, 1, 2, 0, 2, 3]:
+			st.set_uv2(Vector2(shades[i], 0))
+			st.set_uv(uvs[i])
+			st.set_normal((normals[i] as Vector3).normalized())
+			st.add_vertex((corners[i] as Vector3) * Vector3(w, h, w) + Vector3(0, h * 0.5, 0))
+	var up := Vector3(0, 0.7, 0)
+	for k in 3:
+		var u := Vector3(cos(k * PI / 3.0), 0, sin(k * PI / 3.0))
+		quad.call([-u + Vector3(0, -0.5, 0), -u + Vector3(0, 0.5, 0), u + Vector3(0, 0.5, 0), u + Vector3(0, -0.5, 0)],
+			[Vector2(0, 1), Vector2(0, 0), Vector2(1, 0), Vector2(1, 1)], [-u + up, -u * 0.4 + up * 2.0, u * 0.4 + up * 2.0, u + up], [0.8, 1.05, 1.05, 0.8])
+	for k in 2:
+		var y := (0.12 if conifer else 0.05) + k * 0.2
+		var u := Vector3(1, 0.10, 0.2) * (0.8 - k * 0.2)
+		var v := Vector3(-0.2, 0.12, 1) * (0.8 - k * 0.2)
+		if conifer and h < 9.0:  # kuusi kapenee ylöspäin
+			y = -0.25 + k * 0.3
+			u = Vector3(1, 0, 0.2) * (0.7 - k * 0.3)
+			v = Vector3(-0.2, 0, 1) * (0.7 - k * 0.3)
+		var o := Vector3(0, y, 0)
+		quad.call([o - u - v, o - u + v, o + u + v, o + u - v], [Vector2(0.1, 0.6), Vector2(0.1, 0.15), Vector2(0.9, 0.15), Vector2(0.9, 0.6)],
+			[Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP], [0.9, 0.9, 0.9, 0.9])
+	return st.commit()
+
+
 static func _flat_sphere(r: float, hgt: float, seg := 8) -> SphereMesh:
 	var s := SphereMesh.new()
 	s.radius = r
@@ -403,7 +444,6 @@ func _make_meshes() -> void:
 			trunk_m = _mat(solid, {"color": s.trunk, "foliage": false, "trunk": true}, H, R)
 		var near := []
 		var near_lo := []  # harvempi korttilatvus kauemmas (vain kuusella)
-		var mid := []
 		var far := []
 		match sp:
 			PINE:
@@ -412,10 +452,6 @@ func _make_meshes() -> void:
 				var top := [B.cyl(0.07, 0.13, 4.6, 6), Vector3(0, 7.3, 0), upper]
 				near = [trunk, top, [Foliage.pine_crown(3), Vector3.ZERO,
 					_mat(card, {"leaf_tex": pine_tex, "color": s.crown, "sway": 0.05}, H, R)]]
-				mid = [trunk, top,
-					[_flat_sphere(1.7, 0.9), Vector3(0.2, 9.1, 0), crown_m],
-					[_flat_sphere(1.3, 0.8), Vector3(-0.8, 8.3, 0.4), crown_m],
-					[_flat_sphere(1.2, 0.7), Vector3(0.7, 8.0, -0.6), crown_m]]
 				far = [[B.cyl(0.1, 0.2, 7.0, 4), Vector3(0, 3.5, 0), trunk_m], [_flat_sphere(1.9, 1.3, 6), Vector3(0, 8.9, 0), crown_far]]
 			SPRUCE:
 				var trunk := [B.cyl(0.15, 0.24, 2.2, 6), Vector3(0, 1.1, 0), trunk_m]
@@ -426,20 +462,11 @@ func _make_meshes() -> void:
 				near_lo = [trunk, [Foliage.spruce_crown(5, 2.0), Vector3.ZERO,
 					_mat(card, {"leaf_tex": spruce_tex, "color": s.crown, "sway": 0.04}, H, R)],
 					[B.cyl(0.0, 1.3, 7.6, 7), Vector3(0, 4.6, 0), inner]]
-				mid = [trunk,
-					[B.cyl(0.0, 2.1, 3.4, 8), Vector3(0, 2.9, 0), crown_m],
-					[B.cyl(0.0, 1.65, 3.0, 8), Vector3(0, 4.6, 0), crown_m],
-					[B.cyl(0.0, 1.15, 2.6, 8), Vector3(0, 6.2, 0), crown_m],
-					[B.cyl(0.0, 0.6, 1.8, 7), Vector3(0, 7.6, 0), crown_m]]
 				far = [[B.cyl(0.0, 2.1, 8.0, 5), Vector3(0, 4.6, 0), crown_far]]
 			_:
 				var trunk := [B.cyl(0.11, 0.2, 6.0, 7), Vector3(0, 3.0, 0), trunk_m]
 				near = [trunk, [Foliage.birch_crown(1 + sp), Vector3.ZERO,
 					_mat(card, {"leaf_tex": leaf, "color": s.crown, "sway": 0.08}, H, R)]]
-				mid = [trunk,
-					[B.sphere(1.6, 8), Vector3(0, 5.9, 0), crown_m],
-					[B.sphere(1.3, 8), Vector3(0.9, 5.1, 0.35), crown_m],
-					[B.sphere(1.25, 8), Vector3(-0.75, 6.7, -0.35), crown_m]]
 				far = [[B.cyl(0.08, 0.18, 4.5, 4), Vector3(0, 2.25, 0), trunk_m], [_flat_sphere(1.9, 2.2, 6), Vector3(0, 5.9, 0), crown_far]]
 		var hi_end := NEAR_END if near_lo.is_empty() else NEAR_HI_END
 		var levels := [{"mesh": _lod(_combine(near), 0.0, hi_end), "begin": 0.0, "end": hi_end}]
@@ -447,5 +474,5 @@ func _make_meshes() -> void:
 			levels.append({"mesh": _lod(_combine(near_lo), NEAR_HI_END, NEAR_END), "begin": NEAR_HI_END - CARD_HALF_DIAG - 10.0,
 				"end": NEAR_END})
 		_meshes.near.append(levels)
-		_meshes.mid.append(_lod(_combine(mid), NEAR_END, MID_END))
+		_meshes.mid.append(_lod(_combine([[_levypuu(sp == SPRUCE or sp == PINE, H, R * MID_WIDTH[sp]), Vector3.ZERO, _levy_mat(sp, H, R)]]), NEAR_END, MID_END))
 		_meshes.far.append(_lod(_combine(far), MID_END, FAR_END))

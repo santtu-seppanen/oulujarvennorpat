@@ -1,3 +1,5 @@
 Rungot, hiukset, kengät, silmät ja tekstuurit: MakeHuman system assets (https://makehumancommunity.org), lisenssi CC0.
 Rungot on luotu MPFB 2 -Blender-laajennuksella (työkalu, ei kuulu peliin) ja kopioitu Normipäivä-Vaala-pelistä.
 Animaatiot: Quaternius Universal Animation Library, CC0 (ks. ../LICENSE_animations.txt).
+
+ilmeet.bin (ilmeyksiköt), tex/teeth.png ja tex/tongue01_diffuse.png: MakeHuman (CC0), Normipäivä-pelistä.

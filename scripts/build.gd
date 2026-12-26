@@ -182,6 +182,81 @@ static func mesh(parent: Node3D, m: Mesh, pos: Vector3, color: Color, rot := Vec
 	return mi
 
 
+## Yhdistää solmun alla olevat liikkumattomat yksiväriset perusmuodot yhdeksi verkoksi (väri verteksivärinä): satojen palojen
+## lavastus on yksi piirtokutsu, mikä keventää eniten selainta. Hehkuvat, kuvalliset, läpinäkyvät ja piilotetut palat jäävät
+## erilleen. Paloihin ei saa viitata tämän jälkeen. (Kranaatinheitin-pelistä.) Palauttaa yhdistettyjen palojen määrän.
+static func merge(root: Node3D) -> int:
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	var inds := PackedInt32Array()
+	var merged: Array[MeshInstance3D] = []
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var m := mi.material_override as StandardMaterial3D
+		if m == null or not (mi.mesh is PrimitiveMesh) or mi.get_child_count() > 0 or m.emission_enabled or m.albedo_texture != null \
+				or m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or not _shown(mi, root):
+			continue
+		var xf := mi.transform
+		var up := mi.get_parent()
+		while up != root:
+			if up is Node3D:
+				xf = (up as Node3D).transform * xf
+			up = up.get_parent()
+		var arr: Array = (mi.mesh as PrimitiveMesh).get_mesh_arrays()
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var ind: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var nb := xf.basis.inverse().transposed()
+		var base := verts.size()
+		var n := vs.size()
+		verts.resize(base + n)
+		norms.resize(base + n)
+		cols.resize(base + n)
+		var col := m.albedo_color
+		for i in n:
+			verts[base + i] = xf * vs[i]
+			norms[base + i] = (nb * ns[i]).normalized()
+			cols[base + i] = col
+		var ib := inds.size()
+		inds.resize(ib + ind.size())
+		for i in ind.size():
+			inds[ib + i] = ind[i] + base
+		merged.append(mi)
+	if merged.is_empty():
+		return 0
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = inds
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var out := MeshInstance3D.new()
+	out.mesh = am
+	if not _mats.has("vcol_srgb"):
+		var vm := StandardMaterial3D.new()
+		vm.vertex_color_use_as_albedo = true
+		vm.vertex_color_is_srgb = true
+		vm.roughness = 0.85
+		_mats["vcol_srgb"] = vm
+	out.material_override = _mats["vcol_srgb"]
+	root.add_child(out)
+	for mi in merged:
+		mi.get_parent().remove_child(mi)
+		mi.queue_free()
+	return merged.size()
+
+
+static func _shown(n: Node, root: Node) -> bool:
+	while n != root:
+		if n is Node3D and not (n as Node3D).visible:
+			return false
+		n = n.get_parent()
+	return true
+
+
 ## Sylinteri kahden pisteen välille (putket, pinnat).
 static func tube(parent: Node3D, a: Vector3, b: Vector3, radius: float, color: Color) -> MeshInstance3D:
 	var mi := mesh(parent, cyl(radius, radius, a.distance_to(b), 6), (a + b) / 2.0, color)

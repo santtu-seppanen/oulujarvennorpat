@@ -13,6 +13,7 @@ VEDESSÄ
 W / S, A / D	ui (syvässä vedessä), kahlaa (matalassa)
 E	nouse kumiveneeseen / veneestä
 W / S, A / D	soutaa veneellä eteen / taakse, kääntää
+E	alamökin itäpuolella halkovajan takana: ota vapa; laiturilla E ja kumiveneessä Q: kalasta (E pohjassa heittää ja kelaa, F lopettaa)
 ALAMÖKKI
 E	istu lauteille, heitä löylyä
 E	paista pyttipannua (vain Marko), istu pöytään (ristiseiska tai tuppi)
@@ -115,6 +116,12 @@ func open_pause() -> void:
 		get_tree().paused = false
 		get_tree().reload_current_scene())
 	_button("Lopeta peli", func() -> void: get_tree().quit())
+
+
+## Selaimessa musiikki tulee taustapaketissa (lisapaketti.gd): päävalikossa se alkaa, kun paketti on ladattu.
+func music_ready() -> void:
+	if visible and _mode != "pause" and _mode != "sub_pause":
+		_menu_music(true)
 
 
 ## Valikon taustamusiikki (silmukka, Music-väylä); ei tee mitään, jos kappaletiedostoa ei ole.
@@ -325,6 +332,8 @@ func _settings(from: String) -> void:
 	_check(g, "Koko näyttö", "fullscreen")
 	_check(g, "Pystytahdistus (V-Sync)", "vsync")
 	_slider(g, "Renderöintiskaala", "render_scale", 0.5, 1.0, 0.05, "%d %%", 100.0)
+	if Settings.kevyt():
+		_check(g, "Säädä grafiikka automaattisesti sujuvaksi", "auto_quality")
 	_option(g, "Näkyvyysetäisyys (lyhyt keventää)", Settings.VIEW_NAMES, Settings.get_v("view_distance"),
 		func(i: int) -> void: Settings.set_v("view_distance", i))
 	_slider(g, "Näkökenttä (FOV)", "fov", 55.0, 95.0, 1.0, "%d°", 1.0)

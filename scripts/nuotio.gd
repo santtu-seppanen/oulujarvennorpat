@@ -4,6 +4,7 @@ extends Node
 ## ja kerrotaan tarinoita (muistelu.gd): molemmissa pelaaja istuu hirrelle ja tietokoneen ohjaamat mökkiläiset
 ## tulevat istumaan ympärille.
 
+const Tuli := preload("res://scripts/tuli.gd")
 const Terrain := preload("res://scripts/terrain.gd")
 
 const LOG_BURN := 240.0  # sekuntia per halko
@@ -18,8 +19,7 @@ var lit := false
 var _t := 0.0
 var _light: OmniLight3D
 var _glow: StandardMaterial3D
-var _fl: CPUParticles3D
-var _sm: CPUParticles3D
+var _fire_fx: Array[CPUParticles3D] = []
 
 
 func _ready() -> void:
@@ -101,16 +101,14 @@ func _ready() -> void:
 		lg.position = Vector3(d.x, d.y + 0.18, d.z)
 		lg.rotation = Vector3(0, atan2(d.x, d.z), PI * 0.5)
 		root.add_child(lg)
-	_fl = _flames()
-	_sm = _smoke()
-	root.add_child(_fl)
-	root.add_child(_sm)
-	_light = OmniLight3D.new()
-	_light.position = Vector3(0, 0.8, 0)
-	_light.light_color = Color(1.0, 0.55, 0.22)
+	# Liekit, savu, kipinät ja valo (tuli.gd).
+	Tuli.liekit(root, 1.35, 0.06)
+	for n: String in ["Liekit", "Savu", "Kipinat"]:
+		_fire_fx.append(root.get_node(n))
+	_fire_fx[0].emission_sphere_radius = 0.24
+	_fire_fx[0].amount = 80
+	_light = root.get_node("Hehku")
 	_light.omni_range = 9.0
-	_light.light_energy = 1.6
-	root.add_child(_light)
 	_apply()
 	game.mp.on("nuotio", func(d: Dictionary, _from: int) -> void:
 		fire = float(d.f)
@@ -141,66 +139,9 @@ func fire_text() -> String:
 
 func _apply() -> void:
 	lit = fire > 0.0
-	_fl.emitting = lit
-	_sm.emitting = lit
+	for p in _fire_fx:
+		p.emitting = lit
 	_light.visible = lit
-
-
-func _flames() -> CPUParticles3D:
-	var f := CPUParticles3D.new()
-	f.amount = 36
-	f.lifetime = 0.9
-	f.direction = Vector3.UP
-	f.spread = 12.0
-	f.initial_velocity_min = 0.5
-	f.initial_velocity_max = 1.1
-	f.gravity = Vector3(0, 0.4, 0)
-	f.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	f.emission_sphere_radius = 0.22
-	f.scale_amount_min = 0.07
-	f.scale_amount_max = 0.13
-	var curve := Curve.new()
-	curve.add_point(Vector2(0, 1))
-	curve.add_point(Vector2(1, 0))
-	f.scale_amount_curve = curve
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1.0, 0.6, 0.1, 0.95))
-	ramp.set_color(1, Color(0.9, 0.2, 0.05, 0.0))
-	f.color_ramp = ramp
-	var sm := SphereMesh.new()
-	sm.radius = 0.5
-	sm.height = 1.0
-	f.mesh = sm
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	f.material_override = mat
-	f.position.y = 0.2
-	return f
-
-
-func _smoke() -> CPUParticles3D:
-	var s := CPUParticles3D.new()
-	s.amount = 14
-	s.lifetime = 3.2
-	s.direction = Vector3.UP
-	s.spread = 10.0
-	s.initial_velocity_min = 0.4
-	s.initial_velocity_max = 0.7
-	s.gravity = Vector3(0.12, 0.2, 0)
-	s.scale_amount_min = 0.12
-	s.scale_amount_max = 0.3
-	var sm := SphereMesh.new()
-	sm.radius = 0.5
-	sm.height = 1.0
-	s.mesh = sm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.7, 0.7, 0.7, 0.18)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	s.material_override = mat
-	s.position.y = 0.9
-	return s
 
 
 func _process(delta: float) -> void:

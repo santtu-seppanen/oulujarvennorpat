@@ -538,10 +538,10 @@ func _process(delta: float) -> void:
 	_info.text = "POKERI · Rahaa %s €%s" % [_eur(money), "  ·  Voitot %s €" % _eur(_bank + _win) if _bank + _win > 0.0 else ""]
 	match _phase:
 		"idle":
-			_keys.set_text("%s jaa (%d €)   %s panos +   %s panos −   %s lopeta ja ota voitot   J ohje" % [Settings.cap("interact"), _bet, Settings.cap("forward"),
+			_keys.set_text("%s jaa (%d €)   %s panos +   %s panos −   %s lopeta ja ota voitot   [J] ohje" % [Settings.cap("interact"), _bet, Settings.cap("forward"),
 				Settings.cap("back"), Settings.cap("mount")])
 		"hold":
-			_keys.set_text("1–5 / klikkaus: PIDÄ   %s vaihda loput   J ohje" % Settings.cap("interact"))
+			_keys.set_text("1–5 / klikkaus: PIDÄ   %s vaihda loput   [J] ohje" % Settings.cap("interact"))
 		"win":
 			if _can_double():
 				_keys.set_text("%s jaa uusi (voitto kertyy)   %s tuplaus   %s PIENI (A–6)   %s ISO (8–K)   punainen 7 = voitot kertyvät   %s lopeta ja ota voitot" % [

@@ -22,6 +22,7 @@ var values := {
 	"quality": 3,  # 0 erittäin matala (ei auringon varjoja), 1 matala, 2 keski, 3 korkea
 	"render_scale": 1.0,
 	"view_distance": 3,  # VIEW_NAMES-indeksi
+	"auto_quality": true,  # selaimessa: tarkkuus ja varjot joustavat, jos ruudunpäivitys hidastuu (_saada)
 	"fov": 70.0,
 	"show_fps": false,
 	"show_guides": false,  # leijuvat paikkojen ja hahmojen nimet (B.guide)
@@ -41,6 +42,23 @@ var values := {
 ## Tosi, jos tämä käynnistys tallensi yhteensopivan grafiikan pysyväksi (Windowsin varakäynnistin).
 var renderer_auto_saved := false
 
+## Selaimessa sujuvuus menee grafiikan edelle: WebGL-piirto ja yksi säie. Oletukset ovat kevyemmät (WEB), kolmiulotteinen kuva
+## lasketaan enintään ikkunan pisteinä (ei Retina-tarkkuudella), puiden tarkat latvukset ulottuvat lyhyemmälle (trees.gd), vesi
+## piirretään ilman ruutukopiota (lake_kevyt.gdshader), eikä kasvoille tehdä ilmeitä matalalla laadulla (character.gd).
+## Työpöydällä saman saa valitsimella -- --selain (yhdessä --rendering-method gl_compatibility kanssa).
+const WEB := {"quality": 1, "view_distance": 1, "render_scale": 0.85}
+const WEB_VERSION := 1
+static var _kevyt = null
+var _pudotus := 0  # automaattisen säädön askel (0 = ei pudotettu)
+var _mitta_t := 0.0
+var _mitta_n := 0
+
+
+static func kevyt() -> bool:
+	if _kevyt == null:
+		_kevyt = OS.has_feature("web") or "--selain" in OS.get_cmdline_user_args()
+	return _kevyt
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -52,12 +70,17 @@ func _ready() -> void:
 			var i := AudioServer.bus_count - 1
 			AudioServer.set_bus_name(i, bus)
 			AudioServer.set_bus_send(i, "Master")
+	if kevyt():
+		values.merge(WEB, true)
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) == OK:
 		for k in values:
+			# Ennen kevyitä oletuksia tallennetut selaimen grafiikka-arvot ohitetaan kerran.
+			if kevyt() and WEB.has(k) and int(cfg.get_value("settings", "web_version", 0)) < WEB_VERSION:
+				continue
 			values[k] = cfg.get_value("settings", k, values[k])
 		# Vanha kolmiportainen laatu (0 matala – 2 korkea): siirretään asteikolle, jonka alussa on erittäin matala.
-		if cfg.has_section_key("settings", "quality") and not cfg.has_section_key("settings", "quality_levels"):
+		if cfg.has_section_key("settings", "quality") and not cfg.has_section_key("settings", "quality_levels") and not kevyt():
 			values.quality = mini(values.quality + 1, QUALITY.size() - 1)
 	# Windowsin varakäynnistin (Normipaiva (yhteensopiva).bat) käynnistää OpenGL:llä: muistetaan valinta,
 	# jotta jatkossa myös pelkkä Normipaiva.exe toimii koneilla, joilla Vulkan kaatuu.
@@ -93,6 +116,8 @@ func get_v(key: String) -> Variant:
 
 func set_v(key: String, v: Variant) -> void:
 	values[key] = v
+	if key in ["quality", "view_distance", "render_scale", "auto_quality"]:
+		_pudotus = 0  # pelaajan oma valinta: säätö alkaa siitä
 	apply()
 	save()
 
@@ -102,6 +127,8 @@ func save() -> void:
 	for k in values:
 		cfg.set_value("settings", k, values[k])
 	cfg.set_value("settings", "quality_levels", QUALITY.size())
+	if kevyt():
+		cfg.set_value("settings", "web_version", WEB_VERSION)
 	cfg.save(PATH)
 
 
@@ -117,11 +144,38 @@ func apply() -> void:
 		if DisplayServer.window_get_mode() != want:
 			DisplayServer.window_set_mode(want)
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if values.vsync else DisplayServer.VSYNC_DISABLED)
-	win.scaling_3d_scale = values.render_scale
+	var scale: float = values.render_scale
+	if kevyt():
+		scale *= [1.0, 0.85, 0.7, 0.7, 0.55][_pudotus] / maxf(1.0, DisplayServer.screen_get_scale())
+	win.scaling_3d_scale = scale
 	win.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][values.quality]
 	for b in BUSES:
 		_apply_bus(b)
 	changed.emit()
+
+
+## Todellinen grafiikkataso: valittu laatu, tai kevyempi, jos automaattinen säätö on pudottanut varjot.
+func taso() -> int:
+	return 0 if _pudotus >= 3 else int(values.quality)
+
+
+## Selaimessa: jos ruudunpäivitys jää neljän sekunnin ajan alle 40:n, kuvan tarkkuus laskee askeleen, sitten varjot jäävät pois.
+## Pitkiä ruutuja (lataus, välilehti taustalla) ei lasketa. Säätöä ei tallenneta eikä perutta kesken pelin (ei edestakaista vaihtelua).
+func _process(delta: float) -> void:
+	if not kevyt() or not values.auto_quality or _pudotus >= 4 or get_tree().paused or delta > 0.25:
+		_mitta_t = 0.0
+		_mitta_n = 0
+		return
+	_mitta_t += delta
+	_mitta_n += 1
+	if _mitta_t < 4.0:
+		return
+	var fps := _mitta_n / _mitta_t
+	_mitta_t = 0.0
+	_mitta_n = 0
+	if fps < 40.0:
+		_pudotus += 1
+		apply()
 
 
 const BUSES := {"Master": "vol_master", "SFX": "vol_sfx", "Ambience": "vol_ambience", "Music": "vol_music"}

@@ -21,6 +21,8 @@ config/project_settings_override="user://override.cfg"
 general/text_to_speech=true
 driver/enable_input=true
 driver/enable_input.web=false
+general/default_playback_type.web=0
+driver/output_latency.web=150
 
 [autoload]
 

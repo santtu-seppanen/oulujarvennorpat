@@ -1,18 +1,24 @@
 extends SceneTree
-## Selainversion lisäpaketti (scripts/lisapaketti.gd): porukan ulkopuoliset MPFB-rungot (+ _lisa) ja niiden ihot
+## Selainversion taustapaketit (scripts/lisapaketti.gd PAKETIT) kansioon: musiikki.pck (tunnusmusiikki) ja lisa.pck: porukan ulkopuoliset MPFB-rungot (+ _lisa) ja niiden ihot
 ## tuotuina (.godot/imported) ja .import-ohjauksineen pakettiin. Pääpaketista ne jätetään pois export_presets.cfg:n
 ## Web-esiasetuksen exclude_filterillä (pidä listat samoina; tämä tarkistaa sen).
-## godot --headless --path . -s tools/lisapaketti.gd -- build/web/lisa.pck
+## godot --headless --path . -s tools/lisapaketti.gd -- build/web
 
 func _initialize() -> void:
 	var L: GDScript = load("res://scripts/lisapaketti.gd")
 	var args := OS.get_cmdline_user_args()
-	var out: String = args[0] if args.size() > 0 else "build/web/" + L.FILE
+	var dir: String = args[0] if args.size() > 0 else "build/web"
 	var sources: Array[String] = []
 	for k: String in L.KINDS:
 		sources.append("res://assets/characters/mpfb/%s.glb" % k)
 		sources.append("res://assets/characters/mpfb/%s_lisa.glb" % k)
 		sources.append("res://assets/characters/mpfb/tex/skin_%s.jpg" % k)
+	var ok := _pack(dir.path_join(L.PAKETIT[0]), [L.MUSIC])
+	ok = _pack(dir.path_join(L.PAKETIT[1]), sources) and ok
+	quit(0 if ok else 1)
+
+
+func _pack(out: String, sources: Array) -> bool:
 	var cfg := ConfigFile.new()
 	cfg.load("res://export_presets.cfg")
 	var excl := ""
@@ -22,8 +28,7 @@ func _initialize() -> void:
 	var pk := PCKPacker.new()
 	if pk.pck_start(out) != OK:
 		push_error("Ei voi kirjoittaa: " + out)
-		quit(1)
-		return
+		return false
 	var n := 0
 	var koko := 0
 	var vika := false
@@ -41,8 +46,8 @@ func _initialize() -> void:
 			koko += FileAccess.get_file_as_bytes(dest).size()
 			n += 1
 	pk.flush()
-	print("lisäpaketti %s: %d tiedostoa, %.1f Mt" % [out, n, koko / 1048576.0])
-	quit(1 if vika or n == 0 else 0)
+	print("paketti %s: %d tiedostoa, %.1f Mt" % [out, n, koko / 1048576.0])
+	return n > 0 and not vika
 
 
 func _excluded(src: String, filt: String) -> bool:

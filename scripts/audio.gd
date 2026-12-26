@@ -12,19 +12,13 @@ const DIR := "res://assets/sounds/"
 ## Äänitteet (CC0, ks. assets/sounds/LICENSE.md): avain -> [tiedostot], silmukka?
 const FILES := {
 	"engine": [["car_engine.wav"], true],
-	"tractor_engine": [["tractor_engine.ogg"], true],
-	"bike_roll": [["bike_roll.ogg"], true],
 	"amb_forest": [["amb_forest.mp3"], true],
 	"amb_birds": [["amb_birds.ogg"], true],
 	"water": [["water.ogg"], true],
 	"fire": [["fire_loop.wav"], true],
-	"bell": [["bike_bell.ogg"], false],
-	"spokes": [["bike_spokes.ogg"], false],
 	"crow": [["crow_1.wav", "crow_2.ogg"], false],
-	"dog": [["dog.wav"], false],
 	"glass": [["glass_1.wav", "glass_2.ogg", "glass_3.ogg"], false],
 	"punch": [["punch_0.ogg", "punch_1.ogg", "punch_2.ogg", "punch_3.ogg", "punch_4.ogg"], false],
-	"punch_heavy": [["punch_heavy_0.ogg", "punch_heavy_1.ogg", "punch_heavy_2.ogg", "punch_heavy_3.ogg", "punch_heavy_4.ogg"], false],
 	"step_grass": [["step_grass_0.ogg", "step_grass_1.ogg", "step_grass_2.ogg", "step_grass_3.ogg", "step_grass_4.ogg"], false],
 	"step_hard": [["step_hard_0.ogg", "step_hard_1.ogg", "step_hard_2.ogg", "step_hard_3.ogg", "step_hard_4.ogg"], false],
 	"step_wood": [["step_wood_0.ogg", "step_wood_1.ogg", "step_wood_2.ogg", "step_wood_3.ogg", "step_wood_4.ogg"], false],
@@ -42,46 +36,47 @@ const FILES := {
 	"whoosh": [["swish_1.wav", "swish_3.wav", "swish_5.wav", "swish_8.wav", "swish_10.wav", "swish_12.wav"], false],
 	"wind": [["wind.ogg"], true],
 	"horn": [["horn.wav"], false],
-	"spokes_loop": [["bike_spokes.ogg"], true],
-	"pedal_squeak": [["pedal_squeak_0.ogg", "pedal_squeak_1.ogg", "pedal_squeak_2.ogg"], false],
-	"pedal_creak": [["pedal_creak_0.ogg", "pedal_creak_1.ogg"], false],
 	"rattle": [["rattle_0.ogg", "rattle_1.ogg", "rattle_2.ogg", "rattle_3.ogg", "rattle_4.ogg"], false],
 	"rattle_hard": [["rattle_hard_0.ogg", "rattle_hard_1.ogg", "rattle_hard_2.ogg"], false],
 	"body_fall": [["body_fall.ogg"], false],
 	"grunt": [["grunt_0.wav", "grunt_1.wav", "grunt_2.wav"], false],
 	"groan": [["groan_0.wav", "groan_1.wav"], false],
-	"saw": [["saw_0.wav", "saw_1.wav", "saw_2.wav", "saw_3.wav", "saw_4.wav", "saw_5.wav", "saw_6.wav", "saw_7.wav"], false],
 	"axe": [["axe_0.wav", "axe_1.wav", "axe_2.wav", "axe_3.wav", "axe_4.wav", "axe_5.wav"], false],
 	"fart": [["fart_0.wav", "fart_1.wav", "fart_2.wav"], false],
-	"shotgun": [["shotgun.wav"], false],
 	# Normipäivästä (USC / Sunset Editorial, Red Library, CC0): muskeliveneen V8 kerroksina (moottori.gd) ja roiskeet.
 	"muskelivene_tyhja": [["muskelivene_tyhja.ogg"], true],
 	"muskelivene_ajo": [["muskelivene_ajo.ogg"], true],
 	"muskelivene_kaynnistys": [["muskelivene_kaynnistys.ogg"], false],
+	"airo": [["airo_0.ogg", "airo_1.ogg", "airo_2.ogg"], false],
+	"kela": [["kela_0.ogg", "kela_1.ogg"], false],  # onkikelan räikkä (kalastus.gd)
 	"airo_kova": [["airo_kova_0.ogg", "airo_kova_1.ogg", "airo_kova_2.ogg", "airo_kova_3.ogg", "airo_kova_4.ogg"], false],
 }
 
 
-func _ready() -> void:
-
-
-	for key in FILES:
-		var list: Array = []
-		var shots: Array = []
-		for f in FILES[key][0]:
-			var st: AudioStream = load(DIR + f)
-			if st == null:
-				continue
-			if FILES[key][1]:
-				var once: AudioStream = st.duplicate()
-				_set_loop(once, false)
-				shots.append(once)
-				_set_loop(st)
-			list.append(st)
-		if not list.is_empty():
-			_streams[key] = list  # äänite korvaa syntetisoidun
-		if not shots.is_empty():
-			_shots[key] = shots
+## Äänite ladataan ensimmäisellä käyttökerralla, joten käynnistys ei odota kaikkia äänitteitä. Palauttaa, löytyikö ääni.
+func _lataa(key: String) -> bool:
+	if _streams.has(key):
+		return true
+	if not FILES.has(key):
+		return false
+	var list: Array = []
+	var shots: Array = []
+	for f: String in FILES[key][0]:
+		var st: AudioStream = load(DIR + f)
+		if st == null:
+			continue
+		if FILES[key][1]:
+			var once: AudioStream = st.duplicate()
+			_set_loop(once, false)
+			shots.append(once)
+			_set_loop(st)
+		list.append(st)
+	if list.is_empty():
+		return false
+	_streams[key] = list
+	if not shots.is_empty():
+		_shots[key] = shots
+	return true
 
 
 ## Suljettaessa soimassa olevat äänet pysäytetään ja irrotetaan, muuten äänipalvelin pitää äänitteen varattuna
@@ -105,7 +100,7 @@ func _set_loop(st: AudioStream, on := true) -> void:
 
 
 func stream(sound: String) -> AudioStream:
-	if not _streams.has(sound):
+	if not _lataa(sound):
 		push_warning("Ääntä ei löydy: " + sound)
 		return null
 	return _streams[sound].pick_random()
@@ -113,6 +108,7 @@ func stream(sound: String) -> AudioStream:
 
 ## Kertaääni: silmukkaäänitteestä silmukaton kopio, jotta ääni loppuu ja soitin vapautuu.
 func _once(sound: String) -> AudioStream:
+	_lataa(sound)
 	return _shots[sound].pick_random() if _shots.has(sound) else stream(sound)
 
 

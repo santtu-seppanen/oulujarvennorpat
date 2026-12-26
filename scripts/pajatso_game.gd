@@ -13,9 +13,6 @@ extends CanvasLayer
 ## siitä putkesta voittokouruun: tyhjästä putkesta kone maksaa tyhjää. Täysi putki valuu kassaan (TUBE_MAX).
 ## Laukaisin ei ole jousiase: sormi napsauttaa liipaisimen suoraan sisään, ja jousi vain palauttaa sen. Humala
 ## tärisyttää sormea.
-## Siimahuijaus (Q, kerran päivässä, jos repussa on virveli tai onki): siima solmitaan kolikkoon, ja rakoon mennyt
-## kolikko nykäistään (Q) takaisin ylös ja uudestaan raon läpi, kunnes siimaleikkuri katkaisee siiman tai isäntä
-## näkee (caught: main.gd heittää ulos). Ohi mennyt siimakolikko vedetään takaisin käteen.
 ## Kone skaalautuu matalampaan ikkunaan. F / Esc lopettaa.
 ## Koko peli toimii myös hiirellä: koneen vasemman puolen napit painavat samoja toimintoja kuin näppäimet (mg_napit.gd;
 ## kolikon jännitys ja peukalotuki pysyvät päällä, kunnes hiiren nappi nousee). finished(money, pot): rahat ja varanto pelin jälkeen.
@@ -69,8 +66,6 @@ const MARGIN_TOP := 60.0   # ruudun pikseleinä: yläteksti
 const MARGIN_BOTTOM := 100.0  # ja vihjeteksti ja näppäinrivi
 const DIE_SOFT := 330.0    # jousi kuoleuttaa osuman, jonka normaalinopeus on alle DIE_SOFT·(1−jäykkyys)+DIE_MIN
 const DIE_MIN := 80.0
-const SIIMA_CUT := 0.3     # siimaleikkuri katkaisee siiman nykäisyssä
-const SIIMA_SEEN := 0.15   # isäntä huomaa nykäisyn (kasvaa joka nykäisyllä ja humalassa)
 const LINES := ["Kolikko pesään ja sormella liipaisimesta. Pajatso ei tykkää raakuudesta.",
 	"Seiskan rako keskellä. Tapit on taivutettu niin, ettei sinne kukaan osu.",
 	"Kuulemma Raahessa joku osui seiskaan kolme kertaa samana iltana."]
@@ -90,10 +85,7 @@ var pot: int:
 		for i in tubes.size():
 			tubes[i] = v / tubes.size() + (1 if i < v % tubes.size() else 0)
 var drunk := 0.0
-## Siimahuijaus: main.gd antaa siima = true, jos repussa on virveli tai onki eikä siimaa ole tänään käytetty.
-var siima := false
-var siima_used := false    # siima solmittiin (main.gd: kerran päivässä)
-var caught := false        # isäntä näki siiman: main.gd heittää ulos
+var caught := false        # kolmas tilt: isäntä heittää ulos ja peli loppuu
 
 var _root: Control
 var _info: Label
@@ -111,7 +103,6 @@ var _drawing := false
 var _armed := false        # syöttävä E on päästetty
 var _thumb := false        # peukalotuki
 ## Hiirinapit ovat kytkimiä: ne valitaan ensin ja otetaan käyttöön, kun kolikko lähetetään (näppäimet toimivat kuten ennen).
-var _sw_siima := false
 var _sw_thumb := false
 var _sw_snaif := false
 var _snaifs := 0
@@ -119,10 +110,9 @@ var _techs: Array = []     # tekniikat, joista on jo kerrottu
 var _nudge_t := 0.0        # tönäisy vaimentaa portin jousta (s)
 var _tilt_t := 0.0         # TILT-valo (s)
 var _tilts := 0
-var caught_reason := ""    # "siima" tai "tilt" (main.gd)
 var _ring_t := 0.0         # lyöntirenkaan heilahdus (s jäljellä)
 var _ready_frame := -1
-## Kolikon tila: "" (ei kolikkoa), "ready" (pidikkeessä), "free" (lentää), "yank" (siimassa ylös raosta).
+## Kolikon tila: "" (ei kolikkoa), "ready" (pidikkeessä), "free" (lentää).
 var _coin_state := ""
 var _cp := Vector2.ZERO
 var _cv := Vector2.ZERO
@@ -146,10 +136,6 @@ var _pop_t := 0.0
 var _won := 0
 var _shots := 0
 var _clink_t := 0.0
-var _tied := false         # pelissä oleva kolikko on siimassa
-var _yanks := 0
-var _yank_cup := -1        # siimakolikko raossa: Q nykäisee sen takaisin ylös
-var _yank_t := 0.0
 var _napit := Napit.new()
 var _pin_hit := {}         # jousitapin joustoanimaatio: tappi -> [jäljellä s, siirtymä]
 
@@ -237,21 +223,17 @@ func _process(delta: float) -> void:
 	for i in 4:
 		_coin_step(delta / 4.0)
 	_info.text = "PAJATSO · Rahaa %s € (euron kolikoita %d) · Varannossa %d kolikkoa" % [_eur(money), coins, pot]
-	var q := Settings.cap("drink")
 	var e := Settings.cap("interact")
-	var tie := ("   %s siima kolikkoon" % q) if siima and not siima_used and not _tied else ""
-	if _coin_state == "" and _yank_cup >= 0:
-		_keys.set_text("%s nykäise siimasta   %s uusi kolikko (1 €)   %s lopeta   J ohje" % [q, e, Settings.cap("mount")])
-	elif _coin_state == "":
+	if _coin_state == "":
 		var pay := ("%s MAKSUVIPU (%d)   " % [Settings.cap("forward"), _pending_total()]) if _pending_total() > 0 else ""
-		_keys.set_text("%s%s syötä kolikko (1 €)%s   %s lopeta   J ohje" % [pay, e, tie, Settings.cap("mount")])
+		_keys.set_text("%s%s syötä kolikko (1 €)   %s lopeta   [J] ohje" % [pay, e, Settings.cap("mount")])
 	elif _coin_state == "ready":
-		_keys.set_text("%s pidä = kerää sormeen voimaa, päästä = napsauta laukaisinta   %s peukalotuki   %s saatto%s   %s lopeta   J ohje" % [e,
-			Settings.cap("jump"), Settings.cap("back"), tie, Settings.cap("mount")])
+		_keys.set_text("%s pidä = kerää sormeen voimaa, päästä = napsauta laukaisinta   %s peukalotuki   %s saatto   %s lopeta   [J] ohje" % [e,
+			Settings.cap("jump"), Settings.cap("back"), Settings.cap("mount")])
 	elif _coin_state == "free":
-		_keys.set_text("Kolikko lentää...   %s tönäise konetta (TILT!)   %s lopeta   J ohje" % [Settings.cap("kick"), Settings.cap("mount")])
+		_keys.set_text("Kolikko lentää...   %s tönäise konetta (TILT!)   %s lopeta   [J] ohje" % [Settings.cap("kick"), Settings.cap("mount")])
 	else:
-		_keys.set_text("Kolikko matkalla...   %s lopeta   J ohje" % Settings.cap("mount"))
+		_keys.set_text("Kolikko matkalla...   %s lopeta   [J] ohje" % Settings.cap("mount"))
 
 
 ## Hiirinapit koneen vasemmalla puolella: jokainen painaa saman toiminnon kuin näppäimensä.
@@ -262,11 +244,6 @@ func _layout_buttons() -> void:
 	var loaded := _coin_state == "ready"
 	var idle := _coin_state == ""
 	var can_insert := idle and money >= PRICE
-	var tie := siima and not siima_used and not _tied
-	var siima_def: Variant = ["SIIMA", "nykäise", Color(0.85, 0.85, 0.9), "drink", idle and _yank_cup >= 0, false, false]
-	if _yank_cup < 0 and not _tied:
-		siima_def = {"label": "SIIMA", "sub": "päällä" if _sw_siima else ("kolikkoon" if siima else "ei siimaa"),
-			"col": Color(0.85, 0.85, 0.9), "call": func() -> void: _toggle_siima(), "lit": _sw_siima or tie}
 	var defs := [
 		["NAPSAUTA" if loaded else "KOLIKKO", "pidä = voima" if loaded else "%s €" % _eur(PRICE), Color(0.95, 0.75, 0.2), "interact",
 			loaded or can_insert, can_insert, loaded],
@@ -275,7 +252,6 @@ func _layout_buttons() -> void:
 		{"label": "HIDASTUS", "sub": "päällä" if _sw_snaif else "jarruta", "col": Color(0.6, 0.8, 1.0), "call": func() -> void: _sw_snaif = not _sw_snaif,
 			"lit": _sw_snaif},
 		["MAKSUVIPU", "%d" % _pending_total(), Color(0.25, 0.85, 0.3), "forward", idle and _pending_total() > 0, idle and _pending_total() > 0, false],
-		siima_def,
 		["TÖNÄISE", "TILT-riski", Color(1.0, 0.45, 0.1), "kick", flying, false, false],
 		["LOPETA", "", Color(0.9, 0.2, 0.15), "mount", true, false, false],
 	]
@@ -299,14 +275,11 @@ func _eur(v: float) -> String:
 ## viritetä: E pohjassa kerää sormeen voimaa (mitä pidempään, sitä kovempi isku) ja irrotus napsauttaa liipaisimen
 ## sisään; sen jousi vain palauttaa liipaisimen. Sormi tärisee (humalassa enemmän); peukalotuki (välilyönti pohjassa:
 ## peukalo kehyksen reunaan) poistaa tärinän, mutta voima kertyy hitaammin. S on snaiffaus: sormenpää saattaa liipaisinta ja jarruttaa iskua. Kolikon lennon
-## aikana K tönäisee konetta: tärähdys vaimentaa portin jousta hetkeksi, mutta tilt-hälytin voi laueta. Q solmii
-## siiman tai nykäisee siimakolikon. W vetää maksuvipua.
+## aikana K tönäisee konetta: tärähdys vaimentaa portin jousta hetkeksi, mutta tilt-hälytin voi laueta. W vetää maksuvipua.
 func _striker(delta: float) -> void:
 	_ring_t = maxf(0.0, _ring_t - delta)
 	_nudge_t = maxf(0.0, _nudge_t - delta)
 	_tilt_t = maxf(0.0, _tilt_t - delta)
-	if Input.is_action_just_pressed("drink"):
-		_siima_key()
 	if Input.is_action_just_pressed("forward"):
 		_collect()
 	_lever_t = maxf(0.0, _lever_t - delta)
@@ -380,14 +353,12 @@ func _nudge() -> void:
 		_tilts += 1
 		_tilt_t = 2.0
 		_coin_state = ""
-		_tied = false
 		_to_tube(_cp.x)
 		Sfx.play("alert", -6.0)
 		_pop = "TILT"
 		_pop_t = 1.6
 		if _tilts >= 3:
 			caught = true
-			caught_reason = "tilt"
 			_end_t = 2.2
 			comment.emit("Isäntä: \"Kolmas tilt! Ei potkita pajatsoa. Ulos!\"")
 		else:
@@ -407,7 +378,6 @@ func _insert() -> void:
 		elif _cup_coins > 0:
 			_cup_coins -= 1
 	_shots += 1
-	_yank_cup = -1  # edellinen siimakolikko jää koneeseen
 	_coin_state = "insert"
 	_insert_t = 0.0
 	_ready_frame = Engine.get_process_frames()
@@ -418,9 +388,6 @@ func _insert() -> void:
 	_snaifs = 0
 	_coin_t = 0.0
 	_cp = SLOT_IN
-	if _sw_siima and siima and not siima_used and not _tied:
-		_siima_key()
-	_sw_siima = false
 	Sfx.play("coin", -10.0, 1.4)
 
 
@@ -436,81 +403,11 @@ func _launch(p: float, spread := FINGER) -> void:
 	_shake = 0.25
 
 
-## SIIMA-nappi: valitaan ennen kolikon lähetystä (tai kolikon ollessa pidikkeessä, jolloin se solmitaan heti).
-func _toggle_siima() -> void:
-	if not siima or siima_used:
-		comment.emit("Siimaa ei ole mukana. Se pitää löytää mökiltä." if not siima else "Siima on jo käytetty tänään.")
-		return
-	if _coin_state == "ready":
-		_siima_key()
-		return
-	_sw_siima = not _sw_siima
-	if _sw_siima:
-		comment.emit("Siima valittu: se solmitaan seuraavaan kolikkoon, kun painat KOLIKKO.")
-
-
-## Q: siima kolikkoon (kerran päivässä) tai siimakolikon nykäisy raosta.
-func _siima_key() -> void:
-	if _yank_cup >= 0 and _coin_state == "":
-		_yank()
-		return
-	if not (_coin_state in ["", "ready"]) or _tied:
-		return
-	if not siima or siima_used:
-		comment.emit("Siimaa ei ole mukana. Virvelistä tai ongesta sen saisi." if not siima else "Siima on jo käytetty tänään.")
-		return
-	_tied = true
-	siima_used = true
-	Sfx.play("cloth", -8.0, 1.6)
-	comment.emit("Siima solmittu kolikkoon. Kun se menee rakoon, nykäise se ylös ja uudestaan läpi. Isäntä katsoo tiskiltä...")
-
-
-## Siimakolikko raon läpi uudestaan: isäntä voi nähdä (riski kasvaa), siimaleikkuri voi katkaista siiman, muuten
-## kolikko nousee raosta ja putoaa samaan rakoon uudelleen (uusi voitto varannosta).
-func _yank() -> void:
-	_yanks += 1
-	var seen := SIIMA_SEEN + 0.08 * (_yanks - 1) + drunk * 0.15
-	var r := randf()
-	if r < seen:
-		caught = true
-		caught_reason = "siima"
-		_tied = false
-		_yank_cup = -1
-		_shake = 0.8
-		_pop = "KIINNI!"
-		_pop_t = 2.0
-		_end_t = 2.2
-		Sfx.play("lose", -4.0)
-		comment.emit("Isäntä: \"Siima pajatsossa?! Ulos, ja heti!\"")
-		return
-	if r < seen + SIIMA_CUT:
-		_tied = false
-		_yank_cup = -1
-		_shake = 0.3
-		Sfx.play("rattle", -8.0, 2.6)
-		comment.emit("Naps! Siimaleikkuri katkaisi siiman. Kolikko jäi koneeseen. Tämä temppu tunnetaan.")
-		return
-	tubes[_yank_cup] = maxi(0, tubes[_yank_cup] - 1)  # kolikko nousee raosta takaisin ylös
-	_cp = Vector2(SLOTS[_yank_cup], BAND_Y + 14.0)
-	_coin_state = "yank"
-	_yank_t = 0.0
-	_yank_cup = -1
-	Sfx.play("whoosh", -14.0, 2.2)
-
-
 func _coin_step(dt: float) -> void:
 	if _coin_state in ["", "ready", "insert"]:
 		return
 	_coin_t += dt
 	_spin += dt * _cv.length() * 0.05
-	if _coin_state == "yank":
-		# Siimassa ylös raosta ja takaisin alas tappien väliin.
-		_yank_t += dt
-		_cp.y -= 220.0 * dt
-		if _yank_t >= 0.25:
-			_coin_state = "free"
-			_cv = Vector2(0, 30)
-		return
 	_cv.y += G * dt
 	_cp += _cv * dt
 	# Katto ja vasen seinä (lasin reunat); oikealla on lyöntipidikkeen seinä.
@@ -600,9 +497,6 @@ func _cup(i: int) -> void:
 	else:
 		Sfx.play("win_small", -6.0)
 		comment.emit("Portti aukesi: maksuvipua (%s), niin luisti pyyhkäisee voiton kouruun." % Settings.cap("forward"))
-	if _tied:
-		_yank_cup = i
-		comment.emit("Siima kolikossa! Nykäise se ylös ja uudestaan läpi, jos uskallat. Isäntä vilkuilee.")
 
 
 func _pending_total() -> int:
@@ -655,16 +549,9 @@ func _to_tube(x: float) -> void:
 	_drops.append([0.0, clampf(x, 20.0, BW - 20.0), best])
 
 
-## Ohi: nauhaan ja suppiloa pitkin varantoon (täysi varanto valuu kassaan). Siimakolikko vedetään takaisin käteen.
+## Ohi: nauhaan ja suppiloa pitkin varantoon (täysi varanto valuu kassaan).
 func _lost() -> void:
 	_coin_state = ""
-	if _tied:
-		money += PRICE
-		coins += 1
-		_shots -= 1
-		Sfx.play("cloth", -10.0, 1.8)
-		comment.emit("Ohi, mutta siimalla kolikko nousi takaisin käteen.")
-		return
 	_to_tube(_cp.x)
 	Sfx.play("rattle", -16.0, 1.6)
 	if randi() % 3 == 0:
@@ -735,17 +622,6 @@ func _draw_root() -> void:
 	_draw_reserve(o, font)
 	_draw_band(o, font)
 	_draw_guides(o)
-	# Siima kolikosta kolikkoaukolle.
-	if _tied and (_coin_state != "" or _yank_cup >= 0):
-		var end: Vector2 = o + _cp
-		if _coin_state == "" and _yank_cup >= 0:
-			end = o + Vector2(SLOTS[_yank_cup], BAND_Y + 14.0)
-		var line := PackedVector2Array()
-		var a := o + SLOT_IN + Vector2(0, 26)  # siima kulkee kiinnikkeen raosta
-		for k in 13:
-			var t := k / 12.0
-			line.append(a.lerp(end, t) + Vector2(0, sin(t * PI) * 22.0))
-		_root.draw_polyline(line, Color(0.9, 0.95, 1.0, 0.75), 1.5, true)
 	if _coin_state == "insert":
 		_draw_inserting(o)
 	elif _coin_state != "":

@@ -117,6 +117,7 @@ func _ready() -> void:
 	add_child(_light)
 	set_lamp(0.0)
 	B.street_sign(self, P(-3.2, 1.0, -3.0), "ÄPÄTIN VENESATAMA", PI)
+	B.merge(self)
 
 
 ## Illalla lamput päälle (main.gd, kuten mokki.set_lamp): k 0..1.

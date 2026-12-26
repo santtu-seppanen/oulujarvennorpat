@@ -23,10 +23,21 @@ uniform vec3 jiggle_vatsa = vec3(0.0);
 uniform vec3 jiggle_pakara = vec3(0.0);
 uniform bool jiggle_debug = false;  // painot väreinä: magenta rinta, syaani vatsa, vihreä pakara
 varying vec3 jig_w;
+// Suun sisäpinta (ilmeet.gd): CUSTOM3.r = 1 suuontelon pisteissä. Vain r-kanava: OpenGL-piirrolla puuttuvan kanavan alfa on 1.
+// Punainen sisäpinta tummennetaan (suuhun ei tule varjoa) ja painetaan 12 mm taaemmas katselusuunnassa, jottei se tule
+// ohuen posken tai huulen läpi leveässä hymyssä.
+varying float suu_sisa;
+const float SUU_TAKSE = 0.012;
 
 void vertex() {
 	jig_w = CUSTOM1.rgb;
 	VERTEX += jiggle_rinta * CUSTOM1.r + jiggle_vatsa * CUSTOM1.g + jiggle_pakara * CUSTOM1.b;
+	suu_sisa = CUSTOM3.r;
+	if (suu_sisa > 0.001) {
+		mat3 mv = mat3(MODELVIEW_MATRIX);
+		vec3 katse = normalize((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
+		VERTEX += transpose(mv) * katse * (SUU_TAKSE * suu_sisa / dot(mv[0], mv[0]));
+	}
 }
 
 vec2 hash2(vec2 p) {
@@ -102,6 +113,12 @@ void fragment() {
 			ALBEDO = mix(under, hair_color, s * 0.85);
 			ROUGHNESS = mix(rough, 0.8, s);
 		}
+	}
+	if (suu_sisa > 0.001) {
+		float ss = smoothstep(0.0, 0.6, suu_sisa);
+		ALBEDO = mix(ALBEDO, vec3(0.085, 0.022, 0.022), ss);
+		ROUGHNESS = mix(ROUGHNESS, 0.75, ss);
+		SPECULAR = mix(0.5, 0.1, ss);
 	}
 	if (jiggle_debug) {
 		ALBEDO = mix(vec3(0.5), vec3(1.0, 0.0, 1.0), jig_w.r) * (1.0 - jig_w.g) + vec3(0.0, 1.0, 1.0) * jig_w.g;

@@ -58,6 +58,7 @@ const POOL := [
 	{"id": "sauna", "text": "Saunomaan: yli 20 löylypistettä", "min": 20},
 	{"id": "katko", "text": "Hae kylmä olut saunan takaa kätköltä"},
 	{"id": "uinti", "text": "Pulahda järveen"},
+	{"id": "kala", "text": "Nappaa kala laiturilta tai kumiveneestä (vapa alamökin itäpuolella halkovajan takana)"},
 	{"id": "huussi", "text": "Käy huussissa"},
 	{"id": "poyta", "text": "Istu alamökin pöytään ja pelaa ristiseiskaa tai tuppea"},
 	{"id": "mustikat", "text": "Syö mustikoita metsässä (suihku paranee)"},
@@ -193,6 +194,7 @@ func begin() -> void:
 		game.lautapeli.reset()
 		game.afrikka.reset()
 		game.tyopuhelu.reset()
+		game.kalastus.reset()
 	_start_no = _day_no()
 	_intro_day = -1
 	_t_table = 0.0
@@ -413,8 +415,10 @@ func _finish() -> void:
 	lines.append_array(game.lautapeli.ending_lines())
 	lines.append_array(game.afrikka.ending_lines())
 	lines.append_array(game.tyopuhelu.ending_lines())
+	lines.append_array(game.kalastus.ending_lines())
 	if not game.muistelu.ending_lines().is_empty() or not game.lautapeli.ending_lines().is_empty() \
-			or not game.afrikka.ending_lines().is_empty() or not game.tyopuhelu.ending_lines().is_empty():
+			or not game.afrikka.ending_lines().is_empty() or not game.tyopuhelu.ending_lines().is_empty() \
+			or not game.kalastus.ending_lines().is_empty():
 		lines.append("")
 	lines.append("Kamat autoon, mutta peli jatkuu vapaana.")
 	_end_label.text = "\n".join(lines)

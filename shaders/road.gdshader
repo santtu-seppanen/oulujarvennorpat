@@ -6,6 +6,7 @@ render_mode cull_disabled;
 // vaaleampi irtosoravalli keskellä ja reunoilla, ruoho tunkee reunoista epätasaisesti. Ajouralla ruohokaista
 // urien välissä.
 
+#include "res://shaders/varit.gdshaderinc"
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 
 varying vec3 wpos;
@@ -54,7 +55,7 @@ void fragment() {
 		// Reunat: ruohotuppaita ja sammalta sorassa.
 		float tuft = smoothstep(0.72, 0.95, lat) * smoothstep(0.45, 0.7, nz(wpos.xz * 1.7));
 		gravel = mix(gravel, mix(vec3(0.07, 0.1, 0.03), vec3(0.14, 0.15, 0.06), f), tuft * 0.8);
-		col = gravel;
+		col = ULOS(gravel);
 		// Kohokuvio pikkukivistä: normaalia kallistetaan sorakohinan mukaan.
 		float e = 0.012;
 		float hx = nz((wpos.xz + vec2(e, 0.0)) * 9.0) - s1;

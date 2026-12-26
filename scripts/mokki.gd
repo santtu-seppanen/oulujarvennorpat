@@ -92,8 +92,8 @@ const DUCK_W := 0.8
 const OUTHOUSE := [10.75, 12.25, -2.55, -0.85]
 ## Kätkö saunan takana rinteessä, takakulun pitkospuiden takareunassa (u, v).
 const STASH := Vector2(2.4, -7.65)
-## Siimakela piilossa saunan itäpuolella halkovajan takana umpikujassa (u, v): Happy Beachin pajatsolle.
-const SIIMA := Vector2(3.75, -1.7)
+## Vavan paikka saunan itäpuolella halkovajan takana umpikujassa (u, v): vapa nojaa vajan räystääseen (kalastus.gd).
+const VAPA := Vector2(3.6, -1.7)
 ## Rinteeseen virtsataan pitkospuiden alkupäästä (u, v) tämän säteen sisältä.
 const PEE_SPOT := Vector2(5.9, -5.2)
 const PEE_R := 1.6
@@ -147,7 +147,8 @@ var grill_spot := Vector3.ZERO  # grillaajan paikka grillin edessä
 var plate_pos := Vector3.ZERO
 var kiuas_pos := Vector3.ZERO
 var card_frame := Transform3D()  # keittiön pöydän keskikohta: x pitkin pöytää (itään), -z järvelle
-var siima_pos := Vector3.ZERO  # piilotettu siimakela alamökin itäpuolella
+var vapa_pos := Vector3.ZERO  # vavan paikka alamökin itäpuolella (kalastus.gd)
+var vapa_xf := Transform3D()  # vapa paikallaan: tyvi lattialla, kärki vajan räystästä vasten
 var stash_pos := Vector3.ZERO  # olut- ja viinakätkö saunan takana rinteessä
 var fire_pos := Vector3.ZERO  # nuotiopaikan keskipiste (nuotio.gd)
 var fire_seats := []  # nuotion ympärillä neljä istuinhirttä: [paikka, nuotio], hahmon indeksin mukaan
@@ -915,7 +916,7 @@ func _sauna(pt: Part) -> void:
 		pt.bx(xo - 0.09, xo - 0.04, hv - 0.025, hv + 0.025, y0 + 0.95, y0 + 1.0, Color(0.3, 0.3, 0.32, METAL))
 	_interior(pt)
 	_stash(pt)
-	_siima(pt)
+	_vapa(pt)
 	# Kuistin otsapalkki ilman pylväitä; lyhdyt riippuvat palkista.
 	for x: float in [-1.55, 1.55]:
 		pt.bx(x - 0.015, x + 0.015, 2.76, 2.79, eave - 0.45, eave - 0.2, Color(0.05, 0.05, 0.05, METAL))
@@ -1117,16 +1118,16 @@ func _interior(pt: Part) -> void:
 		pt.bt.add(B.sphere(r, 6), Transform3D(Basis().scaled(Vector3(1, 0.7, 1)),
 			Part.p(q.x, q.y, y0 + 0.72 + rng.randf() * 0.12)), Color(gc, gc, gc * 0.95, STONE))
 	pt.cyl(Part.p(kq.x, kq.y, y0 + 0.9), Part.p(kq.x, kq.y, top), 0.07, kc)
+	# Pesän luukku lauteiden puolella: kehys, saranat ja kahva; hehkuva lasi ja liekit sauna.gd:ssä.
+	for r: Array in [[-0.17, 0.17, 0.44, 0.47], [-0.17, 0.17, 0.16, 0.19], [-0.17, -0.14, 0.19, 0.44], [0.14, 0.17, 0.19, 0.44]]:
+		pt.bx(kq.x + 0.25, kq.x + 0.275, kq.y + r[0], kq.y + r[1], y0 + r[2], y0 + r[3], Color(0.2, 0.2, 0.21, METAL))
+	pt.bx(kq.x + 0.275, kq.x + 0.3, kq.y + 0.145, kq.y + 0.165, y0 + 0.28, y0 + 0.36, Color(0.55, 0.4, 0.25))
+	pt.bx(kq.x + 0.25, kq.x + 0.27, kq.y - 0.14, kq.y + 0.14, y0 + 0.07, y0 + 0.13, Color(0.16, 0.16, 0.17, METAL))  # tuhkaluukku
 	kiuas_pos = _world3(pt, kq.x, kq.y, y0 + 0.85)
 	# Kiulu ja kauha alalauteella kiukaan puoleisessa päässä.
 	var kv := kq.y - 0.1
 	pt.cyl(Part.p(0.88, kv, y0 + 0.5), Part.p(0.88, kv, y0 + 0.72), 0.12, Color(0.6, 0.42, 0.25), 12)
 	pt.beam(Part.p(0.88, kv, y0 + 0.7), Part.p(0.6, kv, y0 + 0.95), 0.025, 0.025, Color(0.55, 0.38, 0.22))
-	# Pyyhkeet naulakossa takaseinällä.
-	var towels := [Color(0.85, 0.2, 0.2), Color(0.95, 0.95, 0.9), Color(0.2, 0.4, 0.75), Color(0.95, 0.75, 0.2)]
-	for k in 4:
-		var u := -1.4 + k * 0.32
-		pt.bx(u - 0.12, u + 0.12, sv0 + 0.02, sv0 + 0.06, y0 + 1.0, y0 + 1.6, towels[k])
 	_room_light(pt, Part.p(-0.2, (sv0 + sv1) * 0.5, top - 0.25), 0.6, 3.6, Color(1.0, 0.78, 0.55))
 
 
@@ -1177,14 +1178,14 @@ func _stash(pt: Part) -> void:
 	stash_pos = _world3(pt, c, v0 + 0.65, DY)
 
 
-## Siimakela halkovajan takana umpikujassa seinän vieressä lautojen alla: vihreä kela ja kelta-musta siimankiehkura.
-func _siima(pt: Part) -> void:
-	var y := DY + 0.02
-	var c := SIIMA
-	pt.bx(c.x - 0.4, c.x + 0.4, c.y - 0.12, c.y + 0.28, y, y + 0.05, Color(0.45, 0.33, 0.2))  # lautapätkä
-	pt.cyl(Part.p(c.x, c.y, y + 0.05), Part.p(c.x, c.y, y + 0.16), 0.09, Color(0.2, 0.55, 0.3), 10)
-	pt.cyl(Part.p(c.x, c.y, y + 0.1), Part.p(c.x, c.y, y + 0.12), 0.11, Color(0.85, 0.85, 0.8, 0.7), 10)
-	siima_pos = _world3(pt, c.x, c.y, DY)
+## Vavan paikka: tyvi terassilla halkovajan takana, vapa vajan räystään (u 3,3, korkeus 1,62 m) varassa.
+func _vapa(pt: Part) -> void:
+	vapa_pos = _world3(pt, VAPA.x, VAPA.y, DY)
+	var tyvi := _world3(pt, VAPA.x, VAPA.y, DY + 0.01)
+	var y := (_world3(pt, 3.33, VAPA.y + 0.12, DY + 1.66) - tyvi).normalized()
+	var ulos := _world3(pt, VAPA.x + 1.0, VAPA.y, DY) - vapa_pos
+	var z := -(ulos - y * ulos.dot(y)).normalized()  # kela ja vapalenkit seinästä poispäin
+	vapa_xf = Transform3D(Basis(y.cross(z), y, z), tyvi)
 
 
 ## Huoneen valo: aina päällä, himmeä; varjot estävät valoa paistamasta katon ja seinien läpi ulos.
@@ -1195,7 +1196,8 @@ func _room_light(pt: Part, pos: Vector3, energy: float, rng: float, col := Color
 	l.light_energy = energy
 	l.omni_range = rng
 	l.omni_attenuation = 1.4
-	l.shadow_enabled = true
+	# Selaimessa ilman varjoja: kuusi varjokuvaa joka valolle veisi enemmän kuin koko muu piha (settings.gd kevyt).
+	l.shadow_enabled = not Settings.kevyt()
 	pt.node.add_child(l)
 
 

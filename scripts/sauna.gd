@@ -14,6 +14,8 @@ extends Node
 
 const Ui := preload("res://scripts/ui.gd")
 const B := preload("res://scripts/build.gd")
+const Tuli := preload("res://scripts/tuli.gd")
+const Mokki := preload("res://scripts/mokki.gd")
 
 const GOOD := 55.0  # hyvien löylyjen alaraja
 const HOT := 85.0  # tästä ylöspäin liian kuuma
@@ -36,6 +38,9 @@ var carried := {}  # hahmon indeksi -> halkoja sylissä
 var _warn_t := 0.0
 var _glow: OmniLight3D
 var _smoke: CPUParticles3D
+var _door: Node3D  # kiukaan luukku: hehkuva lasi ja liekit
+var _ember: StandardMaterial3D
+var _flames: CPUParticles3D
 var _dip_t := 0.0
 var _steam: CPUParticles3D
 var _ui: CanvasLayer
@@ -94,6 +99,30 @@ func _ready() -> void:
 	_glow.omni_range = 2.2
 	_glow.position = m.kiuas_pos + Vector3.DOWN * 0.45
 	game.add_child(_glow)
+	# Luukun lasi ja liekit sen takana: kiukaan lauteiden puoleisella kyljellä (mokki.gd _interior).
+	var out := Vector3(Mokki.EAST.x, 0, Mokki.EAST.y)
+	_door = Node3D.new()
+	_door.transform = Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), m.kiuas_pos + out * 0.252 + Vector3.DOWN * 0.535)
+	game.add_child(_door)
+	_ember = StandardMaterial3D.new()
+	_ember.albedo_color = Color(0.03, 0.02, 0.02)
+	_ember.roughness = 0.25
+	_ember.emission_enabled = true
+	_ember.emission = Color(1.0, 0.33, 0.06)
+	var glass := QuadMesh.new()
+	glass.size = Vector2(0.28, 0.25)
+	var gm := MeshInstance3D.new()
+	gm.mesh = glass
+	gm.material_override = _ember
+	_door.add_child(gm)
+	Tuli.liekit(_door, 0.3, -0.13)
+	for n: String in ["Savu", "Kipinat", "Hehku"]:
+		_door.get_node(n).free()
+	_flames = _door.get_node("Liekit")
+	_flames.position.z = 0.012
+	_flames.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_flames.emission_box_extents = Vector3(0.09, 0.01, 0.002)
+	_flames.amount = 26
 	_smoke = CPUParticles3D.new()
 	_smoke.amount = 30
 	_smoke.lifetime = 5.0
@@ -260,6 +289,8 @@ func _process(delta: float) -> void:
 		temp = move_toward(temp, COLD_AIR, 0.25 * delta)
 	_glow.light_energy = clampf(fire / 60.0, 0.0, 1.0) * (1.4 + sin(Time.get_ticks_msec() * 0.013) * 0.2)
 	_smoke.emitting = fire > 0.0
+	_flames.emitting = fire > 0.0
+	_ember.emission_energy_multiplier = _glow.light_energy * 0.55
 	(game.world.mokki as Node).set("fire_left", fire)
 	(game.world.mokki as Node).set("sauna_temp", temp)
 	if game.activity == "sauna":

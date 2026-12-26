@@ -17,6 +17,26 @@ var skeleton: Skeleton3D
 var anim: AnimationPlayer
 var model: Node3D
 var body_mat: ShaderMaterial
+const Pyyhkeet := preload("res://scripts/pyyhkeet.gd")
+const Ilmeet := preload("res://scripts/ilmeet.gd")
+const FACE_DIST := 9.0  # kasvot rakennetaan, kun kamera tulee näin lähelle (m)
+var ilmeet: Node = null  # kasvot (ilmeet.gd), kun look.kasvot ja kamera on käynyt lähellä
+## Pyyhe lanteilla (pyyhkeet.gd): pyyhkeen omistajan indeksi tai -1. Säilyy ulkonäön vaihdossa (restyle).
+var towel := -1:
+	set(v):
+		if v != towel:
+			towel = v
+			_dress_towel()
+var _towel_mi: MeshInstance3D
+var _want_face := false
+static var _face_frame := -1  # yhdet kasvot ruudussa: verkkojen rakennus vie kymmeniä millisekunteja
+## Perusilme (ilmeet.gd ILMEET), esim. "nukkuu"; voimassa myös, jos kasvot tehdään vasta myöhemmin.
+var mood := "neutraali":
+	set(v):
+		if v != mood:
+			mood = v
+			if ilmeet != null:
+				ilmeet.aseta(v)
 var body_mi: MeshInstance3D  # MPFB-hahmon vartalon verkko
 var top_mi: MeshInstance3D  # näkyvä paita tai yläosa (Shirt_*), null jos ylävartalo on paljas
 var pants_mi: MeshInstance3D  # näkyvät housut (Pants_*), null ilman housuja
@@ -34,6 +54,9 @@ var _current := ""
 ## look: model ("male"/"female"), paita, housut, kengät, iho, hiukset, hair_color, beard, height (m), shine (0..1) ja
 ## vartalo (belly, bulk; mpfb_rig.gd kind_for valitsee rungon).
 func setup(look: Dictionary) -> void:
+	_want_face = look.get("kasvot", false)
+	if not is_in_group(Ilmeet.RYHMA):
+		add_to_group(Ilmeet.RYHMA)
 	_setup_mpfb(look)
 
 
@@ -100,7 +123,14 @@ func _setup_mpfb(look: Dictionary) -> void:
 		elif nm.begins_with("eyelashes"):
 			_mpfb_hair(mi, hair_color.darkened(0.5))
 		elif nm == "low-poly":
-			_mpfb_tint(mi, Color.WHITE, 0.25)
+			if look.get("kasvot", false):  # silmät, joiden katse kääntyy (katse.gd)
+				var sm := ShaderMaterial.new()
+				sm.shader = load("res://shaders/mpfb_silma.gdshader")
+				sm.set_shader_parameter("tex", Mpfb.texture_for(Mpfb.mesh_key(mi), _mpfb_kind))
+				sm.set_shader_parameter("iiris", look.get("silmat", Color(0.3, 0.2, 0.12)))
+				mi.material_override = sm
+			else:
+				_mpfb_tint(mi, Color.WHITE, 0.25)
 		mi.visible = show
 	naked = pants_kind == "none"
 	# Paljas vartalo (mökillä, saunassa, uidessa): jalkaterät ilman kenkiä ja sukuelimet ilman housuja: miehillä MakeHumanin
@@ -217,6 +247,7 @@ func restyle(look: Dictionary) -> void:
 	if layers != 0 and layers != 1:
 		for mi in model.find_children("*", "VisualInstance3D", true, false):
 			(mi as VisualInstance3D).layers = layers
+	_dress_towel()
 	if cur != "":
 		play(cur, 0.0, spd)
 		anim.seek(pos, true)
@@ -343,6 +374,32 @@ func _lod_interval() -> int:
 	return 8
 
 
+func _dress_towel() -> void:
+	if is_instance_valid(_towel_mi):
+		_towel_mi.queue_free()
+	_towel_mi = Pyyhkeet.wrap(self, towel) if towel >= 0 and naked else null
+	var g := skeleton.get_node_or_null("Genitals") as Node3D
+	if g != null:
+		g.visible = _towel_mi == null
+
+
+## Hetkellinen ilme tapahtumaan (ilmeet.gd ILMEET), jos hahmolla on kasvot.
+func express(ilme: String, secs: float) -> void:
+	if ilmeet != null:
+		ilmeet.hetki(ilme, secs)
+
+
+func _make_face() -> void:
+	if _face_frame == Engine.get_process_frames():
+		return
+	_face_frame = Engine.get_process_frames()
+	_want_face = false
+	if ilmeet == null and DisplayServer.get_name() != "headless":  # ilman piirtoa verkkoja ei voi lukea
+		ilmeet = Ilmeet.liita(self)
+		if ilmeet != null:
+			ilmeet.aseta(mood, 1.0, true)
+
+
 func _process(delta: float) -> void:
 	if anim == null:
 		return
@@ -351,6 +408,8 @@ func _process(delta: float) -> void:
 		_pending = minf(_pending, 2.0)  # piilossa ei päivitetä; näkyviin tullessa animaatio jatkuu luontevasti
 		return
 	var every := _lod_interval()
+	if _want_face and (Settings.taso() >= 2 or not Settings.kevyt()) and global_position.distance_to(_cam_pos) < FACE_DIST:
+		_make_face()
 	if every > 1:
 		if _phase < 0:
 			_phase = get_instance_id() % 8

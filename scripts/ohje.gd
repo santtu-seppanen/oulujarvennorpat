@@ -15,7 +15,7 @@ Kolikko voittorakoon. Keskellä [b]14 €[/b], reunoilla 2–3 € tai panos tak
 [color=#ffd23a][b]Ohjaus[/b][/color]
 [b]E[/b] kolikko lyöntipaikalle, pohjassa voima kasvaa, irti = lento
 [b]Välilyönti[/b] peukalotuki · [b]S[/b] snaiffaus
-Hiirellä PEUKALO, HIDASTUS ja SIIMA ovat kytkimiä: valitse ensin, sitten KOLIKKO-nappi ottaa ne käyttöön (siimakela löytyy alamökin itäpuolelta halkovajan takaa).
+Hiirellä PEUKALO ja HIDASTUS ovat kytkimiä: valitse ensin, sitten KOLIKKO-nappi ottaa ne käyttöön.
 [b]K[/b] tönäise (liian kova = TILT) · [b]W[/b] maksuvipu
 
 [b]F[/b] / [b]Esc[/b] lopettaa[/center]"""],
@@ -88,6 +88,16 @@ Kiekot: topaasi +300 · smaragdi +600 · rubiini +1000 · rosvo vie kaiken · he
 Kapkaupunki +500 ensimmäiselle · Accra tuplaa jalokiven · Lagos: myrsky · Pyhä Helena ja Sahara: vapaa nopalla 1–2
 
 [b]F[/b] nousee pöydästä[/center]"""],
+	"kalastus": ["KALASTUS", """[center][color=#ffd23a][b]Tavoite[/b][/color]
+Heitä koho veteen, tartuta kala ja väsytä se. Syvemmältä tulee hauki ja kuha; kuha syö parhaiten, kun aurinko on matalalla.
+
+[color=#ffd23a][b]Ohjaus[/b][/color]
+[b]A / D[/b] suuntaa (kumiveneessä vene kääntyy)
+[b]E[/b] pohjassa: heiton pituus, irti: heitto
+Kun koho sukeltaa: [b]E[/b] heti
+Väsytys: [b]E[/b] pohjassa kelaa, irti löysää. Kireys vihreällä: punaisella siima katkeaa, löysällä kala karkaa.
+
+[b]F[/b] lopettaa, ja vapa palautuu halkovajan taakse[/center]"""],
 	"muistelu": ["MUISTATKO KUN", """[center][color=#ffd23a][b]Tavoite[/b][/color]
 Nuotiolla neljä ysärimuistoa. Vastauksesi muuttavat illan tunnelmaa ja aamun mainepisteitä.
 

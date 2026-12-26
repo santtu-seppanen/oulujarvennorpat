@@ -74,8 +74,9 @@ jobs:
           test -s build/web/index.html
           test -s build/web/index.pck
           test -s build/web/index.wasm
-          # Happy Beachin väen rungot erillisenä lisäpakettina (scripts/lisapaketti.gd), ladataan taustalla.
-          ~/godot/godot --headless --path . -s tools/lisapaketti.gd -- build/web/lisa.pck
+          # Tunnusmusiikki ja Happy Beachin väen rungot erillisinä paketteina (scripts/lisapaketti.gd), ladataan taustalla.
+          ~/godot/godot --headless --path . -s tools/lisapaketti.gd -- build/web
+          test -s build/web/musiikki.pck
           test -s build/web/lisa.pck
           touch build/web/.nojekyll
           ls -la build/web

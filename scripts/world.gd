@@ -19,9 +19,12 @@ const Majavapallo := preload("res://scripts/majavapallo.gd")
 const Happybeach := preload("res://scripts/happybeach.gd")
 const Satama := preload("res://scripts/satama.gd")
 const MeshBundle := preload("res://scripts/mesh_bundle.gd")
+const Aluskasvit := preload("res://scripts/aluskasvit.gd")
 const Reitti := preload("res://scripts/reitti.gd")
 
 const DATA := "res://assets/map/kohteet.json"
+## Maansiirrot järjestyksessä (skriptin staattinen terraform).
+const TERRAFORM := ["mokki", "ranta", "rantatennis", "majavapallo", "happybeach", "reitti"]
 const NEAR_CHUNK := 100.0
 const NEAR_VIEW := 650.0   # tarkka maastoverkko tähän asti, kauempana kaukoverkko
 const FAR_CHUNK := 640.0
@@ -41,30 +44,17 @@ var _near_c_tex: ImageTexture
 var _far_c_tex: ImageTexture
 
 
-var _t_last := 0
-
-
-## Käynnistyksen vaiheiden kestot (godot ... -- --ajastus).
+## Käynnistyksen vaiheiden kestot (latausaika.gd; godot ... -- --ajastus).
 func _ajastus(label: String) -> void:
 	Latausaika.merkitse("maailma: " + label)
-	if not "--ajastus" in OS.get_cmdline_user_args():
-		return
-	var now := Time.get_ticks_msec()
-	print("ajastus %-14s %5d ms  muisti %d Mt" % [label, now - _t_last, OS.get_static_memory_usage() / 1048576])
-	_t_last = Time.get_ticks_msec()
 
 
 func _ready() -> void:
 	Latausaika.merkitse("maailma alkaa")
-	_t_last = Time.get_ticks_msec()
 	Terrain.ensure()
 	_ajastus("maasto")
-	Mokki.terraform()
-	Ranta.terraform()
-	Rantatennis.terraform()
-	Majavapallo.terraform()
-	Happybeach.terraform()
-	Reitti.terraform()
+	for n: String in TERRAFORM:
+		(load("res://scripts/%s.gd" % n) as GDScript).terraform()
 	var f := FileAccess.open(DATA, FileAccess.READ)
 	data = JSON.parse_string(f.get_as_text()) if f != null else {}
 	if data.is_empty():
@@ -101,7 +91,8 @@ func _ready() -> void:
 	_ajastus("satama")
 	trees = Trees.new()
 	add_child(trees)
-	_ajastus("puut")
+	add_child(Aluskasvit.new())
+	_ajastus("puut, aluskasvit")
 
 
 func start_position() -> Vector3:
@@ -168,6 +159,8 @@ func _terrain_mat(sink: float) -> ShaderMaterial:
 		"far_half": Terrain.far.half, "far_step": Terrain.far.step,
 		"open_depth": Terrain.OPEN_LAKE_DEPTH, "sink": sink,
 		"col_a": a, "col_b": b, "scale": sc,
+		"kevyt": Settings.kevyt(), "karike": load("res://assets/maasto/karike.webp"), "sammal": load("res://assets/maasto/sammal.webp"),
+		"normaalit": load("res://assets/maasto/maa_normaali.webp"),
 	})
 
 
@@ -236,13 +229,13 @@ func _build_water() -> void:
 	pm.subdivide_width = 63
 	pm.subdivide_depth = 63
 	lake.mesh = pm
-	lake.material_override = B.shader_mat("res://shaders/lake.gdshader", {
-		"clip_land": true, "near_c": _near_c_tex, "far_c": _far_c_tex,
+	lake.material_override = B.shader_mat("res://shaders/lake%s.gdshader" % ("_kevyt" if Settings.kevyt() else ""), {
+		"clip_land": true, "near_c": _near_c_tex, "far_c": _far_c_tex, "near_h": _near_h_tex,
 		"near_half": Terrain.near.half, "near_step": Terrain.near.step,
 		"far_half": Terrain.far.half, "far_step": Terrain.far.step})
 	lake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lake)
-	var pond_mat := B.shader_mat("res://shaders/lake.gdshader", {"deep": Color(0.05, 0.07, 0.05),
+	var pond_mat := B.shader_mat("res://shaders/lake%s.gdshader" % ("_kevyt" if Settings.kevyt() else ""), {"deep": Color(0.05, 0.07, 0.05),
 		"shallow": Color(0.18, 0.2, 0.12), "clarity": 1.1})
 	for p in ponds:
 		var poly: PackedVector2Array = p.poly
@@ -276,13 +269,15 @@ const ROAD_STYLE := {
 
 ## Tiet lasketaan GDScriptillä (sekunti ja yli), joten valmis mesh tallennetaan levyvälimuistiin (user://cache) avaimella,
 ## joka riippuu teistä, maastosta ja tien poikkileikkauksesta; jos jokin muuttuu, lasketaan uudelleen.
-const ROADS_VERSION := 3
+const ROADS_VERSION := 5
 
 
 func _build_roads() -> void:
 	var key := "%d-%d-%d-%d" % [ROADS_VERSION, str(data.roads).hash(), hash(Terrain.near.heights), hash(Terrain.far.heights)]
 	var meshes := MeshBundle.get_or_make("tiet", key, func() -> Array[ArrayMesh]:
-		var out: Array[ArrayMesh] = [_roads_mesh()]
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, roads_arrays(data.roads))
+		var out: Array[ArrayMesh] = [am]
 		return out)
 	var mi := MeshInstance3D.new()
 	mi.mesh = meshes[0]
@@ -291,11 +286,24 @@ func _build_roads() -> void:
 	add_child(mi)
 
 
-func _roads_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+## Tien poikkileikkaus reunasta reunaan: [etäisyys keskeltä (osuus leveydestä), UV.x, korkeuslisä]. Sora- ja
+## asfalttitie on kupera (reuna, ojan puoleinen luiska, ajorata), jotta vesi valuu reunoille, ja reunoilla ajorata painuu
+## hieman maastoon (piennar). Jokainen piste on maaston pinnasta hieman koholla.
+const ROAD_PROFILE := [[-1.0, 0.0, 0.0], [-0.82, 0.18, 0.03], [-0.5, 0.5, 0.7], [0.0, 1.0, 1.0], [0.5, 0.5, 0.7], [0.82, 0.18, 0.03],
+	[1.0, 0.0, 0.0]]
+
+
+## Teiden verkon taulut (Mesh.ARRAY_*): rivi pisteitä kahden metrin välein kävelyalueella (tarkka maasto) ja kahdeksan
+## metrin välein sen ulkopuolella (16 m maastoruutu); kolmiot viittaavat riveihin.
+static func roads_arrays(roads: Array) -> Array:
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	var cs := PackedColorArray()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
 	var lim: float = Terrain.far.half
-	for r in data.roads:
+	var m := ROAD_PROFILE.size()
+	for r in roads:
 		var style: Array = ROAD_STYLE.get(r.kind, ROAD_STYLE.drive)
 		var w: float = style[0]
 		var col: Color = style[1]
@@ -303,43 +311,44 @@ func _roads_mesh() -> ArrayMesh:
 		col.a = {"road": 0.7, "drive": 0.7, "track": 0.4, "path": 0.15}.get(r.kind, 1.0)
 		if r.get("paved", false) and r.kind in ["road", "drive"]:
 			col = Color(0.22, 0.22, 0.23, 1.0)
+		var crown := 0.11 if col.a > 0.5 else 0.0
 		var pts := _poly(r.pts)
 		for k in pts.size() - 1:
 			var a := pts[k]
 			var b := pts[k + 1]
 			if absf(a.x) > lim or absf(a.y) > lim:
 				continue
-			var segs := maxi(1, int(a.distance_to(b) / 2.0))
-			var nrm := (b - a).normalized().orthogonal()
-			for s in segs:
-				var p0 := a.lerp(b, float(s) / segs)
-				var p1 := a.lerp(b, float(s + 1) / segs)
-				_road_quad(st, p0, p1, nrm, w, col)
-	st.generate_normals()
-	return st.commit()
-
-
-## Tien pala: reunat (UV.x 0) ja keskiviiva (UV.x 1). Sora- ja asfalttitie on kupera: poikkileikkaus on kolmessa
-## vaiheessa (reuna, ojan puoleinen luiska, ajorata), keskeltä korkeampi, jotta vesi valuu reunoille, ja reunoilla
-## ajorata painuu hieman maastoon (piennar). Jokainen piste on maaston pinnasta hieman koholla.
-func _road_quad(st: SurfaceTool, p0: Vector2, p1: Vector2, nrm: Vector2, w: float, col: Color) -> void:
-	var crown := 0.11 if col.a > 0.5 else 0.0
-	# Poikkileikkauksen pisteet: [etäisyys keskeltä (osuus leveydestä), UV.x, korkeuslisä].
-	var prof := [[1.0, 0.0, 0.0], [0.82, 0.18, 0.03], [0.5, 0.5, 0.7], [0.0, 1.0, 1.0]]
-	var v := func(p: Vector2, side: float, k: int) -> void:
-		var e: Array = prof[k]
-		var q := p + nrm * w * side * float(e[0])
-		st.set_color(col)
-		st.set_uv(Vector2(e[1], 0))
-		st.add_vertex(Vector3(q.x, Terrain.h(q.x, q.y) + 0.04 + crown * float(e[2]), q.y))
-	for side: float in [-1.0, 1.0]:
-		for k in prof.size() - 1:
-			v.call(p0, side, k)
-			v.call(p0, side, k + 1)
-			v.call(p1, side, k)
-			v.call(p0, side, k + 1)
-			v.call(p1, side, k + 1)
-			v.call(p1, side, k)
+			var tarkka: bool = Terrain.near.inside(a.x, a.y) or Terrain.near.inside(b.x, b.y)
+			var segs := maxi(1, int(a.distance_to(b) / (2.0 if tarkka else 8.0)))
+			var side := (b - a).normalized().orthogonal() * w
+			var first := vs.size()
+			for s in segs + 1:
+				var p := a.lerp(b, float(s) / segs)
+				for e: Array in ROAD_PROFILE:
+					var q := p + side * float(e[0])
+					vs.append(Vector3(q.x, Terrain.h(q.x, q.y) + 0.04 + crown * float(e[2]), q.y))
+					cs.append(col)
+					uv.append(Vector2(e[1], 0))
+			for s in segs + 1:
+				var up := first + maxi(s - 1, 0) * m
+				var dn := first + mini(s + 1, segs) * m
+				var row := first + s * m
+				for j in m:
+					var along := vs[dn + j] - vs[up + j]
+					var across := vs[row + mini(j + 1, m - 1)] - vs[row + maxi(j - 1, 0)]
+					var n := along.cross(across).normalized()
+					ns.append(n if n.y >= 0.0 else -n)
+					if s < segs and j < m - 1:
+						var v := row + j
+						idx.append_array([v, v + m, v + 1, v + 1, v + m, v + m + 1])
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = vs
+	out[Mesh.ARRAY_NORMAL] = ns
+	out[Mesh.ARRAY_COLOR] = cs
+	out[Mesh.ARRAY_TEX_UV] = uv
+	out[Mesh.ARRAY_INDEX] = idx
+	return out
 
 
 # --- Rakennukset ----------------------------------------------------------------------------------------------
@@ -496,7 +505,8 @@ func _build_props() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var body := StaticBody3D.new()
-	# Siirtolohkareet ja vesikivet (maastotietokanta).
+	# Siirtolohkareet ja vesikivet (maastotietokanta): kolme lohkaremallia (aluskasvit.gd lohkare).
+	var boulders: Array = [[], [], []]
 	for list in [data.stones, data.water_rocks]:
 		for q in list:
 			var x: float = q[0]
@@ -506,14 +516,25 @@ func _build_props() -> void:
 			if list == data.water_rocks:
 				y = minf(y, -0.3)
 				r = maxf(r, 0.4 - y)
-			batch.add(B.sphere(r, 7), Transform3D(Basis.from_euler(Vector3(rng.randf(), rng.randf() * TAU, 0))
-				.scaled(Vector3(1.2, 0.75, 1.0)), Vector3(x, y + r * 0.3, z)), Color(0.45, 0.44, 0.42))
+			var turn := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.25, 0.25))
+			boulders[rng.randi() % boulders.size()].append(Transform3D(turn.scaled(Vector3.ONE * r * 2.0), Vector3(x, y + r * 0.12, z)))
 			var cs := CollisionShape3D.new()
 			var sph := SphereShape3D.new()
 			sph.radius = r * 0.9
 			cs.shape = sph
 			cs.position = Vector3(x, y + r * 0.3, z)
 			body.add_child(cs)
+	for i in boulders.size():
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = Aluskasvit.lohkare([9, 23, 41][i])
+		mm.instance_count = boulders[i].size()
+		for j in boulders[i].size():
+			mm.set_instance_transform(j, boulders[i][j])
+		var bm := MultiMeshInstance3D.new()
+		bm.multimesh = mm
+		bm.material_override = Aluskasvit.kivi_mat()
+		add_child(bm)
 	# Tervahaudat: maavalli renkaana ja kuoppa (näkyvät maastossa matalina kumpareina).
 	for q in data.tar_pits:
 		var x: float = q[0]

@@ -45,7 +45,7 @@ const JEANS := [Color(0.2, 0.28, 0.45), Color(0.18, 0.2, 0.28), Color(0.3, 0.34,
 static func look(i: int) -> Dictionary:
 	var l: Dictionary = CREW[i].look.duplicate()
 	l.merge({"mpfb_shirt": "none", "mpfb_pants": "none", "barefoot": true, "shoe": "paljas", "sleeve_x": 0.0,
-		"shine": 0.0, "stripes": false, "bare_skin": Color(0.93, 0.72, 0.6)}, true)
+		"shine": 0.0, "stripes": false, "bare_skin": Color(0.93, 0.72, 0.6), "kasvot": true}, true)
 	l["mpfb_kind"] = _kind(i)
 	return l
 
@@ -54,7 +54,7 @@ static func look(i: int) -> Dictionary:
 static func dressed(i: int) -> Dictionary:
 	var l: Dictionary = CREW[i].look.duplicate()
 	l.merge({"mpfb_shirt": "short", "mpfb_pants": "long", "shirt": SHIRTS[i], "pants": JEANS[i],
-		"shoe": "lenkkari", "shoes": Color(0.88, 0.88, 0.85)}, true)
+		"shoe": "lenkkari", "shoes": Color(0.88, 0.88, 0.85), "kasvot": true}, true)
 	l["mpfb_kind"] = _kind(i)
 	return l
 

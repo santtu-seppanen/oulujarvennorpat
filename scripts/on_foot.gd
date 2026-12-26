@@ -62,6 +62,13 @@ var vehicle: Node3D = null:
 		vehicle = v
 var _veh_layer := 1
 var vehicle_seat := 0  # istumapaikka ajoneuvossa (0 = kuljettaja)
+## Oma pyyhe lanteilla (pyyhkeet.gd); vaatteet päällä ei pyyhettä.
+var towel := false:
+	set(v):
+		towel = v and not dressed
+		if _body != null:
+			_body.towel = crew_index if towel else -1
+var fishing := false  # kalastus.gd ohjaa kädet (vapa) myös kumiveneessä
 var view_override_on := false  # minipelin kuvakulma (view_override) kameran tilalle
 var view_override := Transform3D()
 ## Tekoäly on menossa istumaan tähän paikkaan (mokki.gd free_seat: muut eivät valitse sitä).
@@ -120,6 +127,7 @@ func set_dressed(on: bool) -> void:
 	if crew_index < 0 or on == dressed:
 		return
 	dressed = on
+	towel = false
 	look = Porukka.dressed(crew_index) if on else Porukka.look(crew_index)
 	if _body != null:
 		_body.restyle(look)
@@ -340,14 +348,15 @@ func _ride(delta: float) -> void:
 	_body.rotation.y = PI  # soutaja istuu kasvot perään
 	_body.play("Sitting_Idle", 0.3)
 	var hull: Node3D = boat._hull
-	var rowing := absf(input_throttle()) > 0.05 or absf(input_steer()) > 0.05
+	var rowing := not fishing and (absf(input_throttle()) > 0.05 or absf(input_steer()) > 0.05)
 	var ph: float = boat.phase if rowing else -1.0
 	for s: float in [1.0, -1.0]:
 		var h: Vector3 = hull.global_transform * boat.handle_pos(s, ph, input_steer())
 		var target := _body.to_local(h)
 		var side := "l" if s > 0.0 else "r"
 		var pole := target + Vector3(0.45 * (1.0 if side == "l" else -1.0), -0.35, 0.1)
-		_body.set_ik("arm_" + side, "upperarm_" + side, "lowerarm_" + side, "hand_" + side, target, pole)
+		if not fishing:
+			_body.set_ik("arm_" + side, "upperarm_" + side, "lowerarm_" + side, "hand_" + side, target, pole)
 		# Jalat ojennettuina pohjalle perää kohti, polvet koukussa (istuma-asennon sääret menisivät pohjan läpi).
 		_body.set_ik("leg_" + side, "thigh_" + side, "calf_" + side, "foot_" + side,
 			_body.to_local(hull.global_transform * boat.foot_pos(s)), _body.to_local(hull.global_transform * boat.knee_pole(s)))
@@ -553,6 +562,7 @@ func _animate(delta: float) -> void:
 		crawl.crawl_pose(self, delta)
 		return
 	var lying := pose == "Sammunut" and not swimming
+	_body.mood = "nukkuu" if lying else "neutraali"
 	_body.rotation.x = -PI * 0.5 if lying else 0.0
 	_slide = _slide.move_toward(Vector3.ZERO, delta * 3.0)
 	_body.position = _slide + Vector3.UP * (0.16 if lying else 0.0)
@@ -599,10 +609,10 @@ func set_remote(on: bool) -> void:
 
 
 ## Tila verkkoon: [hahmo, x, y, z, suunta, nopeus, liput, asento, kaasu, kääntö]; liput 1 ui, 2 ilmassa,
-## 4 sisällä, 8 veneessä, 16 puettuna.
+## 4 sisällä, 8 veneessä, 16 puettuna, 32 pyyhe lanteilla.
 func net_state(index: int) -> Array:
 	var p := global_position
-	var f := (1 if swimming else 0) | (2 if airborne else 0) | (4 if hidden_inside else 0) | (8 if boat != null else 0) | (16 if dressed else 0)
+	var f := (1 if swimming else 0) | (2 if airborne else 0) | (4 if hidden_inside else 0) | (8 if boat != null else 0) | (16 if dressed else 0) | (32 if towel else 0)
 	var th := input_throttle() if controls_enabled else 0.0
 	var st := input_steer() if controls_enabled else 0.0
 	return [index, snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), snappedf(rotation.y, 0.01),
@@ -621,6 +631,8 @@ func net_apply(a: Array) -> void:
 		set_hidden_inside(f & 4 != 0)
 	pose = a[7]
 	set_dressed(f & 16 != 0)
+	if towel != (f & 32 != 0):
+		towel = f & 32 != 0
 	_net_throttle = a[8]
 	_net_steer = a[9]
 

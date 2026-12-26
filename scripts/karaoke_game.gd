@@ -136,7 +136,7 @@ func _ready() -> void:
 		_begin()
 	else:
 		_menu = true
-		_keys.set_text("%s valitse · %s / klikkaus aloittaa · %s takaisin   J ohje" % [Settings.pair("forward", "back"), Settings.cap("interact"), Settings.cap("mount", "Esc")])
+		_keys.set_text("%s valitse · %s / klikkaus aloittaa · %s takaisin   [J] ohje" % [Settings.pair("forward", "back"), Settings.cap("interact"), Settings.cap("mount", "Esc")])
 
 
 ## Kappalevalikko: paikan oma kappale ja aito versio.
@@ -187,7 +187,7 @@ func _begin() -> void:
 		add_child(_player)
 		_player.play()
 		_pb = _player.get_stream_playback()
-	_keys.set_text("%s näppäile nuotit tahtiin · pitkät pohjassa · %s lopeta   J ohje" % ["A S K L / ←↓↑→", Settings.cap("mount", "Esc")])
+	_keys.set_text("%s näppäile nuotit tahtiin · pitkät pohjassa · %s lopeta   [J] ohje" % ["A S K L / ←↓↑→", Settings.cap("mount", "Esc")])
 
 
 func _build_own_notes() -> void:

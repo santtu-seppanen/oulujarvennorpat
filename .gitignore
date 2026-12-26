@@ -1,5 +1,8 @@
 .godot/
 *.import
+# Näiden tuontiasetukset poikkeavat oletuksista (häviöllinen pakkaus, mipmapit): paketti pysyy pienenä.
+!assets/maasto/*.import
+!assets/map/kartta_lahi.png.import
 export/
 *Zone.Identifier*
 build/

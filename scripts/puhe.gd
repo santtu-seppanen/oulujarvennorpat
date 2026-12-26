@@ -7,6 +7,9 @@ extends Node
 
 const DIR := "res://assets/puhe/"
 
+const BUS := "Puhe"  # oma väylä: sen huipputasosta suun liike (ilmeet.gd)
+
+var kesto := 0.0  # viimeksi soitetun nauhoitteen pituus (s)
 var _players: Array[AudioStreamPlayer] = []
 var _missing := {}
 
@@ -22,6 +25,22 @@ static func path(voice: String, text: String) -> String:
 
 static func has(voice: String, text: String) -> bool:
 	return ResourceLoader.exists(path(voice, text))
+
+
+func _ready() -> void:
+	if AudioServer.get_bus_index(BUS) < 0:  # bus_count eikä add_bus, ks. settings.gd
+		AudioServer.bus_count += 1
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, BUS)
+		AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
+
+
+## Puheen voimakkuus juuri nyt 0..1 (väylän huipputaso).
+static func taso() -> float:
+	var i := AudioServer.get_bus_index(BUS)
+	if i < 0:
+		return 0.0
+	var db := maxf(AudioServer.get_bus_peak_volume_left_db(i, 0), AudioServer.get_bus_peak_volume_right_db(i, 0))
+	return clampf(inverse_lerp(-45.0, -8.0, db), 0.0, 1.0)
 
 
 ## Soittaa nauhoitteen (vol_db: voimakkuus, pitch: laulussa sävelen mukaan). Palauttaa false, jos riviä ei ole nauhoitettu.
@@ -40,6 +59,8 @@ func play(voice: String, text: String, vol_db := 0.0, pitch := 1.0) -> bool:
 		return false
 	var pl := AudioStreamPlayer.new()
 	pl.stream = s
+	pl.bus = BUS
+	kesto = s.get_length() / clampf(pitch, 0.5, 3.0)
 	pl.volume_db = vol_db
 	pl.pitch_scale = clampf(pitch, 0.5, 3.0)
 	add_child(pl)

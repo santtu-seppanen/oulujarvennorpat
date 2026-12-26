@@ -155,13 +155,22 @@ func sing(i: int, word: String, semi: float) -> void:
 
 ## Nauhoitettu puhe hahmon omalla äänellä, hiljempaa kauempana kamerasta. Jos riviä ei ole nauhoitettu, ei kuulu mitään.
 func _speak(i: int, text: String, pitch := 1.0) -> void:
+	_face(i, text, 0.0)
 	if not Settings.get_v("tts") or DisplayServer.get_name() == "headless" or not game.retki.allows_speech():
 		return
 	var b: CharacterBody3D = game.crew[i]
 	var cam := get_viewport().get_camera_3d()
 	var dist: float = b.global_position.distance_to(cam.global_position) if cam != null else 0.0
 	var vol: float = minf(1.0, Settings.get_v("vol_speech") * 1.25) * clampf(1.0 - dist / 200.0, 0.9, 1.0)
-	puhe.play(str(game.Porukka.CREW[i].name).to_lower(), text, linear_to_db(maxf(vol, 0.0001)), pitch)
+	if puhe.play(str(game.Porukka.CREW[i].name).to_lower(), text, linear_to_db(maxf(vol, 0.0001)), pitch):
+		_face(i, text, puhe.kesto)
+
+
+## Hahmon i suu ja ilme repliikin mukaan (ilmeet.gd); kesto > 0: nauhoitteen pituus.
+func _face(i: int, text: String, kesto: float) -> void:
+	var f: Node = game.crew[i].body().ilmeet
+	if f != null:
+		f.sano(text, kesto)
 
 
 ## Puhelun ääni (esimies, vaimo): nauhoitettu rivi tietyllä äänellä, ei hahmon paikasta riippuvaa vaimennusta.
@@ -204,6 +213,8 @@ func show_message(i: int, text: String, speak := true, log := true, voiced := tr
 	if speak:
 		if voiced:
 			_speak(i, text)
+		else:
+			_face(i, text, 0.0)
 		if i == game.player_index:
 			Sfx.play("pickup", -18.0, 1.6)
 		else:

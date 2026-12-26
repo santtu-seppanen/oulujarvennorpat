@@ -525,6 +525,12 @@ func _end() -> void:
 	finished.emit()
 
 
+## Selaimessa musiikki tulee taustapaketissa (lisapaketti.gd): kohtaus aloittaa sen, vaikka paketti tulisi kesken.
+func music_ready() -> void:
+	if active and not manual and (_music == null or not _music.playing):
+		_music_start()
+
+
 ## Tunnusmusiikki alusta (Music-väylä), lyhyt häivytys sisään.
 func _music_start() -> void:
 	var path: String = game.baari.SONG_PATH

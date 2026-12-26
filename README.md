@@ -19,7 +19,7 @@ Jaakko tai Jukka) ja ajankohta; muita ohjaa tietokone.
 | A / D | käänny |
 | Shift | juokse (kuluttaa kuntoa), uidessa ui nopeammin |
 | Välilyönti | hyppää |
-| E | nouse kumiveneeseen / veneestä; veneessä W/S soutaa, A/D kääntää ja Q aloittaa tutkimusmatkan viinakätkölle; alamökissä istu lauteille, heitä löylyä, paista pyttipannua (Marko), keitä aamukahvit (Jukka), istu pöytään; halkovajassa halot syliin ja löylyhuoneessa halko kiukaaseen (sammunut kiuas sytytetään minipelillä); ylämökissä sängyn vieressä päikkärit ja yöunet, vaatekaapilla vaatteet päälle tai pois; mustikkamättäällä syö mustikoita; nuotiolla grillikatoksen takana makkaranpaisto (E) ja "Muistatko kun" -tarinat (Q); keittiön pöydässä Q: ysäritrivia; ylämökin edessä nurmella "pelaa": valitaan Spartan pinkiponki tai majavapallo; vedessä alamökin edustalla "pelaa": amerikanpallo tai frisbee (ota kiinni E:llä, heitä suunta- ja voimamittarilla) |
+| E | ota vapa alamökin itäpuolelta ja kalasta laiturilta (kumiveneessä Q); nouse kumiveneeseen / veneestä; veneessä W/S soutaa, A/D kääntää ja Q aloittaa tutkimusmatkan viinakätkölle; alamökissä istu lauteille, heitä löylyä, paista pyttipannua (Marko), keitä aamukahvit (Jukka), istu pöytään; halkovajassa halot syliin ja löylyhuoneessa halko kiukaaseen (sammunut kiuas sytytetään minipelillä); ylämökissä sängyn vieressä päikkärit ja yöunet, vaatekaapilla vaatteet päälle tai pois; mustikkamättäällä syö mustikoita; nuotiolla grillikatoksen takana makkaranpaisto (E) ja "Muistatko kun" -tarinat (Q); keittiön pöydässä Q: ysäritrivia; ylämökin edessä nurmella "pelaa": valitaan Spartan pinkiponki tai majavapallo; vedessä alamökin edustalla "pelaa": amerikanpallo tai frisbee (ota kiinni E:llä, heitä suunta- ja voimamittarilla) |
 | A / D (minipelissä) | pöydässä ja lauteilla katse kääntyy (myös hiiren oikea nappi pohjassa korttipöydässä) |
 | Q | kätköllä (saunan takana, rannan rinteessä tai tutkimusmatkan kätköllä) huikka viinaa (E = olut); huussin ovella kakkonen (E = ykkönen); ylämökin vaatekaapilla vaatteet päälle tai pois (sama kuin E; Happy Beachille lähdetään puettuna); veneessä tutkimusmatka viinakätkölle (uudelleen Q keskeyttää) |
 | F | lopettaa huussin minipelin, rinteeseen virtsaamisen, rantatenniksen, majavapallon tai pallon heittelyn |
@@ -57,6 +57,8 @@ tultaessa palataan tavalliseen kameraan. V vaihtaa sisälläkin FPS-näkymään.
   - Saunominen on minipeli: lauteilla E heittää löylyä, ja kuumuus pitää pitää hyvien löylyjen alueella.
   - Liika löyly ajaa järveen. Pulahdus järveen saunan jälkeen antaa lisäpisteet.
   - Moninpelissä löyly tuntuu kaikilla lauteilla istujilla.
+  - **Pyyhkeet (`scripts/pyyhkeet.gd`):** jokaisella on oma pyyhe naulakossa ulkoseinällä keittiön ja saunan ovien välissä. E kietoo sen lanteille ja ripustaa takaisin; pukeutuessa se palaa naulaan. Malli: 70 × 140 cm:n froteepyyhe koristenauhoineen, roikkuu pitkän sivun lenkistä. Testi: `tools/testit/pyyhetesti.gd`.
+  - Kiukaassa on lasiluukku, jonka takana palaa, kun kiukaassa on tuli (`scripts/tuli.gd`, sama tuli nuotiossa).
   - **Työpuhelu saunassa (`scripts/tyopuhelu.gd`), vain Jaakolle:** kun Jaakko istuu lauteilla, puhelin soi 20–50 sekunnin kuluttua, enintään kerran päivässä. E vastaa: työasiat hoituvat (mainepisteet +2), mutta löylyt pilaantuvat (löylypisteet -6, kuumuus ja löyly laskevat). Q jättää vastaamatta: löylypisteet +3, mutta esimies voi jättää ärtyneen viestin (mainepisteet -2, joka toisella kerralla). Soitto päättyy itsestään vastaamattomana 10 sekunnissa. Jos Jaakkoa ohjaa tietokone, hän vain mutisee työpuhelusta. Lopputuloksessa näkyy vastattujen ja vastaamatta jätettyjen puhelujen määrä. Testi: `tools/testit/tyopuhelutesti.gd`.
 - **Kätkö saunan takana:** piilossa havujen alla rinteessä alamökin oikealla puolella (saunan ovea katsottaessa), saunan takakulun muurin takana, on ehtymätön olut- ja viinakätkö (E olut, Q viina). Kompassin kätköosoitin näyttää lähimmän kätkön.
   - Mitä enemmän juo, sitä vaikeampi hahmoa on ohjata: ohjaus heittelee, kuva kahdentuu ja hahmo horjuu sivuttain. Raskaassa humalassa ohjaus kääntyy välillä väärin päin.
@@ -69,6 +71,18 @@ kohtaan.
 Testit: `tools/testit/alamokkitesti.gd`, `tools/testit/liiketesti.gd`, `tools/testit/ristiseiskatesti.gd` ja
 `tools/testit/arkitesti.gd` (päikkärit klo 15-18 ja klo 16, välianimaatio, Jukan kahvihuuto, kahvit, mustikat, kätköosoitin ja saunan
 lämmitys haloilla).
+
+## Kalastus
+
+`scripts/kalastus.gd` (Normipäivä-Vaalan soutuvene- ja rantakalastuksen mukaan; vapa `vapa.gd`, kalat `kala3d.gd`):
+
+- **Vapa** nojaa halkovajan räystääseen alamökin itäpuolella. E ottaa sen mukaan, ja sen kanssa kävellään laiturille (E)
+  tai soudetaan kumiveneellä (Q). Pelin jälkeen vapa palautuu paikalleen, samoin jos sen kanssa lähtee autoon, sisälle tai toiseen peliin.
+- **Peli:** A/D suuntaa, E pohjassa kerää heiton pituutta (4–17 m) ja irrotus heittää. Kun koho sukeltaa, E tartuttaa.
+  Väsytyksessä E pohjassa kelaa ja irti löysää: kireys pidetään vihreällä, sillä punaisella siima katkeaa ja löysällä kala karkaa. J avaa ohjeen, F lopettaa.
+- **Kalat:** särki, ahven, lahna, made, hauki ja kuha. Syvemmällä (kumiveneellä) on enemmän haukia ja kuhia, ja matalalla auringolla kala syö nopeammin ja kuhaa tulee enemmän.
+- Tarinatehtävä "kala"; lopputuloksessa on saaliin määrä ja suurin kala. Moninpelissä vapa on yhteinen ja näkyy haltijan kädessä kaikilla (koho vain omalla koneella).
+- Testi ja kuvat: `tools/testit/kalastustesti.gd`.
 
 ## Nuotio ja ysäritrivia
 
@@ -508,6 +522,18 @@ Tekoälyn arvonnat voi kiinnittää ympäristömuuttujalla `NORPAT_SIEMEN=<n>` v
 - Hahmot MakeHuman/MPFB 2 ja animaatiot Quaternius Universal Animation Library (CC0, ks. `assets/characters/mpfb/LICENSE.txt`); äänet: OpenGameArt ja Kenney (CC0), ks. `assets/sounds/LICENSE.md`
 
 
+## Kasvot
+
+`scripts/ilmeet.gd` ja `katse.gd` (Normipäivä-Vaalasta, MakeHumanin ilmeyksiköt CC0, `assets/characters/mpfb/ilmeet.bin`): mökkiläiset räpyttävät,
+katsovat puhujaa tai lähintä hahmoa ja puhuvat suu liikkuen, ja ilme tulee repliikistä. Kasvot rakennetaan, kun kamera on alle 9 m
+päässä. Koodista `hahmo.express("nauru", 3.0)` ja `hahmo.mood = "nukkuu"`. Selaimessa vain laadulla Keski tai Korkea.
+
+## Maasto
+
+Metsänpohja, levypuut, aluskasvit ja lohkareet ovat kranaatinheitin-pelistä (omat tekstuurit `assets/maasto/`, tuontiasetukset versionhallinnassa):
+karike ja sammal korkeuden mukaan (`shaders/terrain.gdshader`), keskimatkan puut kuvina ristikkäisillä levyillä (`shaders/tree_levy.gdshader`),
+heinä, varvut, kanerva ja saniaiset pelaajan ympärillä (`scripts/aluskasvit.gd`). Puut eivät kaadu.
+
 ## Kartta ja suorituskyky
 
 Kartta (M) ja tutka näyttävät kiinnostavat kohteet (`scripts/kohteet.gd`): mökki, Happy Beach ja ravintola, laituri, kätköt (myös omat),
@@ -515,7 +541,19 @@ rantatennis ja heittelypaikka, hiekkaranta, huussi, grillikatos, tarjoilupöytä
 Happy Beachille ja tutkimusmatkan soutureitti; selite oikeassa alakulmassa. Käynnistystä on nopeutettu Normipäivä-pelin tapaan:
 tiet lasketaan kerran ja tallennetaan levyvälimuistiin (`scripts/mesh_bundle.gd`, `user://cache`; avain riippuu teistä ja maastosta),
 primitiivimeshit (laatikko, sylinteri, pallo) jaetaan, järjestelmäfontit ovat välimuistissa ja isot tekstit rasteroidaan pienellä
-fonttikoolla. Käynnistys ~3,7 s -> ~1,9 s (headless); vaiheiden kestot: `godot --path . -- --ajastus`.
+fonttikoolla. Käynnistys ~3,7 s -> ~1,9 s (headless), ja teiden ensimmäinen laskenta 1,9 s -> 0,2 s; vaiheiden kestot: `godot --path . -- --ajastus`
+(selaimessa `console.table(norpatLataus)`). Äänitteet ladataan ensimmäisellä käyttökerralla (`audio.gd`).
+
+**Selainversion paketit:** ennen peliä ladataan vain `index.pck` (n. 32 Mt). Tunnusmusiikki (`musiikki.pck`, 4 Mt) ja Happy Beachin
+väen rungot (`lisa.pck`, 27 Mt) tulevat taustalla tässä järjestyksessä (`scripts/lisapaketti.gd`, `tools/lisapaketti.gd`); valikon musiikki
+alkaa, kun paketti on tullut. Karttadata pyöristetään ennen pakkausta (korkeudet 1/128 m, puut 1/32 m, `tools/pakkaa_kartta.gd`),
+ja käyttämättömät äänet jätetään paketista pois (`export_presets.cfg`).
+
+**Selaimessa sujuvuus menee grafiikan edelle** (`Settings.kevyt()`): oletuksena matala laatu, 1,6 km:n näkyvyys, kuva enintään ikkunan pisteinä
+(ei Retina-tarkkuudella), kevyt vesi (`lake_kevyt.gdshader`), lyhyemmät tarkat latvukset ja huonevalot ilman varjoja. Jos ruudunpäivitys jää alle
+40:n, tarkkuus laskee askelittain ja lopuksi varjot jäävät pois (asetus "Säädä grafiikka automaattisesti sujuvaksi"). Lavasteet yhdistetään
+yhdeksi verkoksi (`B.merge`). Työpöydällä kokeillaan: `godot --path . --rendering-method gl_compatibility -- --selain`. Tämä piirto laskee
+värit sRGB-avaruudessa, joten lineaariset vakiot muunnetaan varjostimissa (`shaders/varit.gdshaderinc`), eikä MultiMeshissä ole verteksiväriä.
 
 ## Nuotio, tarinat ja sytytys
 - **Nuotio on aluksi sammunut:** halot halkovajasta syliin, sitten E nuotiolla käynnistää sytytysminipelin (`sytytys_game.gd`, ulkoversio ilman peltiä). Ennen sytytystä makkaraa ei paisteta eikä tarinoita kerrota. Tuli palaa noin 4 min per halko.
