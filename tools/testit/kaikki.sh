@@ -21,7 +21,7 @@ jobs_list=()
 for f in tools/testit/*.gd; do
   b=${f:t:r}
   case $b in
-    *kuvat*|kuvat|_sisa|pajatso_laukaisin|lapipeli|moninpelitesti|tennismoninpeli) continue;;
+    *kuvat*|kuvat|_sisa|pajatso_laukaisin|lapipeli|moninpelitesti|tennismoninpeli|molkkymoninpeli) continue;;
   esac
   jobs_list+=("$b|$G -s $f")
 done
@@ -50,7 +50,7 @@ if [[ " $* " == *" --moninpeli "* ]]; then
   (cd server && npx wrangler dev --port 8787 > $LOKIT/_palvelin.log 2>&1) &
   srv=$!
   for i in {1..30}; do grep -q "Ready on" $LOKIT/_palvelin.log 2>/dev/null && break; sleep 2; done
-  for t in moninpelitesti tennismoninpeli; do
+  for t in moninpelitesti tennismoninpeli molkkymoninpeli; do
     room="T$RANDOM"
     aja "${t}_host|$G -s tools/testit/$t.gd -- --rooli=host --huone=$room --palvelin=ws://localhost:8787" &
     host_pid=$!
@@ -71,7 +71,7 @@ ok=0; bad=0; flaky=()
 for l in $LOKIT/*.log; do
   n=${l:t:r}
   [[ $n == _* || $n == *_uusinta ]] && continue
-  if ! vikoja $n && [[ $n != moninpelitesti_* && $n != tennismoninpeli_* ]]; then
+  if ! vikoja $n && [[ $n != moninpelitesti_* && $n != tennismoninpeli_* && $n != molkkymoninpeli_* ]]; then
     # Uusinta yksinään: kuormasta johtuva ajoitusvika ei ole oikea vika, mutta se raportoidaan epävakaana (#27).
     for j in "${jobs_list[@]}"; do
       [[ ${j%%|*} == $n ]] && aja "${n}_uusinta|${j#*|}"

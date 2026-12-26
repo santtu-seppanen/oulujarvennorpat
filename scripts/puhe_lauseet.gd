@@ -11,6 +11,9 @@ const Lauta := preload("res://scripts/lautapeli.gd")
 const Tarjoilu := preload("res://scripts/tarjoilupoyta.gd")
 const Retki := preload("res://scripts/tutkimusmatka.gd")
 const Muistelu := preload("res://scripts/muistelu.gd")
+const Kitaralaulut := preload("res://scripts/kitara_laulut.gd")
+const Kitara := preload("res://scripts/kitara.gd")
+const Molkky := preload("res://scripts/molkky.gd")
 const Loppu := preload("res://scripts/loppu.gd")
 const Oodi := preload("res://scripts/oodi.gd")
 const Tyo := preload("res://scripts/tyopuhelu.gd")
@@ -68,6 +71,11 @@ static func all() -> Array:
 		for line: String in part[1]:
 			for w: String in Oodi.words(line):
 				seen[w] = true
+	for w: String in Kitaralaulut.sanat():  # nuotiokitaran laulut (kitara.gd)
+		seen[w] = true
+	for t: String in Kitara.REPLIES + ["Hävinnyt hakee halot. Mä meen."] + Molkky.new_lines():
+		for v: String in VOICES:
+			out.append([v, t])
 	for v: String in VOICES:
 		for w: String in seen:
 			out.append([v, w])

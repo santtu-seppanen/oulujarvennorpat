@@ -36,6 +36,8 @@ const Rantatennis := preload("res://scripts/rantatennis.gd")
 const Majavapallo := preload("res://scripts/majavapallo.gd")
 const Amerikanpallo := preload("res://scripts/amerikanpallo.gd")
 const Frisbee := preload("res://scripts/frisbee.gd")
+const Molkky := preload("res://scripts/molkky.gd")
+const Kitara := preload("res://scripts/kitara.gd")
 const Pelivalinta := preload("res://scripts/pelivalinta.gd")
 const Tutkimusmatka := preload("res://scripts/tutkimusmatka.gd")
 const Auto := preload("res://scripts/auto.gd")
@@ -104,6 +106,8 @@ var sytytys: CanvasLayer = null  # saunan sytytys käynnissä (sytytys_game.gd)
 var tennis: Node3D  # Spartan pinkiponki ylämökin edessä (rantatennis.gd)
 var majava: Node3D  # majavapallo pinkipongin kentän vieressä (majavapallo.gd)
 var heittely: Node3D  # amerikanpallo: heittely vedessä (amerikanpallo.gd)
+var molkky: Node3D  # mölkky pinkipongin kentällä (molkky.gd)
+var kitara: Node3D  # kitara ja yhteislaulut nuotiolla (kitara.gd)
 var frisbee: Node3D  # frisbee vedessä samalla alueella (frisbee.gd)
 var _picker: CanvasLayer  # pelivalinta auki (pelivalinta.gd)
 var ballgames: Array = []  # yhteiset pallopelit (pallopeli.gd): tennis, heittely ja majavapallo
@@ -157,7 +161,7 @@ var _drunk_fx: ColorRect
 var _was_out := false
 ## Minipeleissä katsotaan silmistä: lauteilta kiukaalle, hellalla pannuun, pöydässä kortteihin (kallistus).
 const ACTIVITY_PITCH := {"sauna": -0.3, "kokkaus": -0.9, "kahvi": -0.9, "kortit": -0.42, "baari": -0.1, "grilli": -0.5,
-	"makkara": -0.5, "kalastus": -0.2, "muistelu": -0.45, "lautapeli": -0.42, "afrikka": -0.42}
+	"makkara": -0.5, "kalastus": -0.2, "muistelu": -0.45, "kitara": -0.3, "lautapeli": -0.42, "afrikka": -0.42}
 const LOOK_YAW := 1.9  # pöydässä ja lauteilla katse kääntyy näin paljon sivulle (A/D, hiiren oikea nappi)
 var boat: CharacterBody3D
 var _amb: Node
@@ -239,6 +243,9 @@ func _ready() -> void:
 	makkara = Makkara.new()
 	makkara.game = self
 	add_child(makkara)
+	kitara = Kitara.new()
+	kitara.game = self
+	add_child(kitara)
 	muistelu = Muistelu.new()
 	muistelu.game = self
 	add_child(muistelu)
@@ -303,8 +310,11 @@ func _ready() -> void:
 	frisbee = Frisbee.new()
 	frisbee.game = self
 	add_child(frisbee)
+	molkky = Molkky.new()
+	molkky.game = self
+	add_child(molkky)
 	Latausaika.merkitse("korttipeli, pallopelit")
-	ballgames = [tennis, heittely, majava, frisbee]
+	ballgames = [tennis, heittely, majava, frisbee, molkky]
 	retki = Tutkimusmatka.new()
 	retki.game = self
 	add_child(retki)
@@ -438,7 +448,7 @@ func _process(delta: float) -> void:
 	if state == "menu" and not _menu.visible:
 		_start_play()
 	# Minipelissä A/D kääntää katsetta (hahmo istuu paikallaan), esim. pöydässä muita pelaajia kohti.
-	if activity != "" and not activity in ["makkara", "muistelu", "kalastus"] and not (activity == "baari" and baari.in_game) and not Chat.typing and not get_tree().paused:
+	if activity != "" and not activity in ["makkara", "muistelu", "kalastus", "kitara"] and not (activity == "baari" and baari.in_game) and not Chat.typing and not get_tree().paused:
 		var turn := Input.get_axis("right", "left")
 		if turn != 0.0:
 			CamCtl.yaw = clampf(CamCtl.yaw + turn * 1.6 * delta, -LOOK_YAW, LOOK_YAW)
@@ -568,6 +578,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			toast("Tarinoita kerrotaan vasta auringonlaskun aikaan (tänään klo %s)." % sun.today()["set"], 4.0)
 		else:
 			start_activity("muistelu")
+	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_G and activity == "" \
+			and not Chat.typing and _can_act() and nuotio.near(player.global_position):
+		if nuotio.lit:
+			start_activity("kitara")
+		else:
+			toast("Nuotio on sammunut. Sytytä tuli ensin (E).", 3.0)
 	elif event.is_action_pressed("drink") and activity == "" and _can_act() and _at_kitchen_table():
 		start_activity("lautapeli")
 	elif event.is_action_pressed("drink") and activity == "" and _near_stash():
@@ -735,6 +751,8 @@ func _nap(night := false, send := true) -> void:
 	if at_beach():
 		return  # Happy Beachiltä ei hypätä mökille
 	end_activity()
+	for g in ballgames:
+		g.stop()  # kesken jäänyt pihapeli loppuu, ja tietokoneen hahmot pääsevät nukkumaan
 	if send:
 		mp.send({"t": "uni", "y": night})  # kaverit seuraavat mukana (kuten autossa)
 	_crew_to_bed(night)
@@ -804,7 +822,7 @@ func at_beach() -> bool:
 func _crew_to_bed(night: bool) -> void:
 	for j in crew.size():
 		var b: CharacterBody3D = crew[j]
-		if crew_modes[j] == "ai" and b.brain != null:
+		if crew_modes[j] == "ai" and b.brain is Ai:  # pihapelissä oleva (pallopeli.gd Brain) jää peliin
 			if night:
 				b.brain.go_to_bed()
 			else:
@@ -864,7 +882,7 @@ func _morning() -> void:
 	player.promille = 0.0
 	for j in crew.size():
 		var b: CharacterBody3D = crew[j]
-		if crew_modes[j] == "ai" and b.brain != null:
+		if crew_modes[j] == "ai" and b.brain is Ai:
 			b.brain.wake_up()
 	toast("Aamu! Nukuit hyvin: kunto täynnä ja humala poissa.", 4.0)
 	_coffee_call()
@@ -887,6 +905,10 @@ func _open_picker(games: Array) -> void:
 
 ## Valittu pallopeli alkaa: pelaaja siirtyy sen alueelle (vierekkäiset kentät), jos ei jo ole siellä.
 func play_ballgame(g: Node3D) -> void:
+	for o: Node3D in [tennis, molkky]:  # sama kenttä
+		if g in [tennis, molkky] and o != g and o.session:
+			toast("Kentällä pelataan jo: %s." % o.title, 3.0)
+			return
 	if not g.in_area(player.global_position, 0.5):
 		var k: int = g._nearest_spot(player.global_position, [])
 		player.global_position = g._spot_pos(k) + Vector3.UP * 0.1
@@ -958,7 +980,7 @@ func _wc_result(mode: String, r: Dictionary) -> void:
 
 func _activity_node() -> Node:
 	return {"sauna": sauna, "kokkaus": kokkaus, "kahvi": kahvi, "kortit": kortit, "baari": baari, "grilli": grilli,
-		"makkara": makkara, "kalastus": kalastus, "muistelu": muistelu, "lautapeli": lautapeli, "afrikka": afrikka}.get(activity, null)
+		"makkara": makkara, "kalastus": kalastus, "muistelu": muistelu, "kitara": kitara, "lautapeli": lautapeli, "afrikka": afrikka}.get(activity, null)
 
 
 func start_activity(a: String) -> void:
@@ -1016,7 +1038,7 @@ func _toggle_dress() -> void:
 	toast("Vaatteet päälle: nyt voi lähteä Happy Beachille." if on else "Vaatteet pois: mökillä ollaan alasti.", 3.0)
 	for j in crew.size():
 		var b: CharacterBody3D = crew[j]
-		if j != player_index and crew_modes[j] == "ai" and b.brain != null and b.dressed != on:
+		if j != player_index and crew_modes[j] == "ai" and b.brain is Ai and b.dressed != on:
 			b.brain.change_clothes(on)
 	if on:
 		tarina.complete("pukeudu")
@@ -1032,7 +1054,7 @@ func _toggle_towel() -> void:
 
 ## Takaisin mökillä: tietokoneen hahmo käy ylämökissä riisuutumassa (ai.gd change_clothes).
 func _undress_ai(b: CharacterBody3D) -> void:
-	if b.dressed and b.brain != null:
+	if b.dressed and b.brain is Ai:
 		b.brain.change_clothes(false)
 
 ## Ilmoitus ruudun alareunaan. queue = true: odottaa edellisen jonotetun ilmoituksen loppuun (päivän vaihtuminen:
@@ -1125,12 +1147,12 @@ func _interaction() -> Dictionary:
 			if held_n > 0:
 				return {"text": "E: sytytä nuotio (sylissä %d halkoa)" % held_n, "cb": func() -> void: _start_sytytys("nuotio")}
 			return {"text": "Nuotio on sammunut – hae halot halkovajasta (E) ja sytytä tuli ennen makkaranpaistoa"}
-		return {"text": "E: paista makkaraa nuotiolla · Q: \"Muistatko kun\" -tarinat (vain auringonlaskun aikaan)",
+		return {"text": "E: paista makkaraa nuotiolla · G: soita kitaraa · Q: \"Muistatko kun\" -tarinat (vain auringonlaskun aikaan)",
 			"cb": func() -> void: start_activity("makkara")}
 	# Pallopelit: ylämökin edessä nurmella pinkiponki tai majavapallo, vedessä amerikanpallo tai frisbee (pelivalinta.gd).
 	if player.boat == null and _ballgame() == null:
 		if tennis.can_start(player.global_position) or majava.can_start(player.global_position):
-			return {"text": "E: pelaa (Spartan pinkiponki tai majavapallo)", "cb": func() -> void: _open_picker([tennis, majava])}
+			return {"text": "E: pelaa (Spartan pinkiponki, majavapallo tai mölkky)", "cb": func() -> void: _open_picker([tennis, majava, molkky])}
 		if heittely.can_start(player.global_position):
 			return {"text": "E: pelaa (amerikanpallo tai frisbee)", "cb": func() -> void: _open_picker([heittely, frisbee])}
 	if Mokki.at_woodshed(player.global_position):

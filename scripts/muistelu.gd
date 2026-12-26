@@ -82,6 +82,7 @@ const OWN := [
 
 var game: Node3D
 var evening := {}  # päivä -> illan tunnelma yhteensä
+var laulut := {}  # päivä -> kitaralaulujen tunnelma (kitara.gd), mukana evening-summassa
 var told := {}  # päivä -> kerrotut tarinat
 var mood_morning := 0  # edellisen illan vaikutus aamuun: -1 | 0 | 1 | 2
 var best_story := ""  # tunnetuin tarina (suurin yksittäinen tunnelma)
@@ -124,6 +125,7 @@ func _ready() -> void:
 func reset() -> void:
 	evening = {}
 	told = {}
+	laulut = {}
 	mood_morning = 0
 	best_story = ""
 	_best_val = -9
@@ -140,6 +142,15 @@ func _process(delta: float) -> void:
 		if _reply_t <= 0.0:
 			_next()
 			_refresh()
+
+
+## Yhteislaulu nuotiolla nostaa illan tunnelmaa: päivän paras laulu ratkaisee, toistaminen ei kasvata.
+func song_mood(m: int) -> void:
+	var day := _day()
+	var extra := m - int(laulut.get(day, 0))
+	if extra > 0:
+		laulut[day] = m
+		evening[day] = int(evening.get(day, 0)) + extra
 
 
 func _day() -> int:
@@ -311,7 +322,7 @@ func _refresh() -> void:
 ## Päivä d päättyi: illan tunnelma vaikuttaa aamuun (mainepisteet, kerran päivässä).
 func day_ended(d: int) -> void:
 	mood_morning = 0
-	if int(told.get(d, 0)) == 0:
+	if int(told.get(d, 0)) == 0 and not laulut.has(d):
 		return
 	var m: int = evening.get(d, 0)
 	if m >= 5:

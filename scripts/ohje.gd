@@ -106,6 +106,15 @@ Nuotiolla neljä ysärimuistoa. Vastauksesi muuttavat illan tunnelmaa ja aamun m
 Kannustus nostaa tunnelmaa, piikittely laskee.
 
 [b]F[/b] poistuu nuotiolta valinnoissa, [b]W[/b] muulloin[/center]"""],
+	"kitara": ["KITARA NUOTIOLLA", """[center][color=#ffd23a][b]Tavoite[/b][/color]
+Soita soinnut, kun merkki on valkoisella viivalla. Porukka laulaa mukana. Hyvä soitto nostaa illan tunnelmaa.
+
+[color=#ffd23a][b]Ohjaus[/b][/color]
+Laulu: [b]↑ ↓[/b] + [b]E[/b]
+Soinnut: [b]A[/b] G · [b]S[/b] C · [b]K[/b] D · [b]L[/b] Em (tai nuolet, klikkaus tai kosketus)
+Väärä sointu antaa vain vähän pisteitä. Humalassa sormet lipsuvat.
+
+[b]F[/b] laskee kitaran[/center]"""],
 	"kortit": ["KORTTIPELIT", """[center][color=#ffd23a][b]Ristiseiska[/b][/color]
 Laske kortit riveihin seiskasta, ristiseiska aloittaa. Ässä ja kuningas = lisävuoro. Ei voi pelata: edellinen antaa kortin. Ensin tyhjäksi voittaa.
 

@@ -64,6 +64,11 @@ static func kevyt() -> bool:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_window().size_changed.connect(_skaalaa)
+	# Nuolet, tähdet ja muut merkit, jotka puuttuvat oletusfontista: selaimessa ne olisivat laatikoita (tools/merkkifontti.py).
+	var f := ThemeDB.fallback_font
+	var merkit: Font = load("res://assets/fonts/merkit.ttf")
+	if f != null and merkit != null and not f.fallbacks.has(merkit):
+		f.fallbacks = [merkit]
 	# Väylät lisätään bus_countilla eikä add_bus():lla: selaimen näytetoistossa (Web Audio) add_bus() lisää väylän
 	# väärään kohtaan, jolloin väylien järjestys menee sekaisin ja esim. musiikki ei kuulu lainkaan.
 	for bus in ["SFX", "Ambience", "Music"]:

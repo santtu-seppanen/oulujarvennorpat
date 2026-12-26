@@ -103,7 +103,7 @@ func _process(_delta: float) -> void:
 ## Tietokoneen Marko menee laittamaan ruokaa (kokkaus: hella, grilli: grillikatos), kun nykyinen puuha päättyy.
 func _send_marko(a: String) -> void:
 	var b: CharacterBody3D = game.crew[_marko_index()]
-	if b.brain != null:
+	if b.brain != null and b.brain.has_method("queue"):  # pihapelissä oleva Marko hoitaa ruoan pelin jälkeen (ai.gd _meal_due)
 		b.brain.queue(a)
 
 

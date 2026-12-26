@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Pallopelin valinta (main.gd): ylämökin edessä E = pelaa ja valitaan Spartan pinkiponki tai majavapallo, vedessä
+## Pallopelin valinta (main.gd): ylämökin edessä E = pelaa ja valitaan Spartan pinkiponki, majavapallo tai mölkky, vedessä
 ## amerikanpallo tai frisbee. Valintalista kuten baarissa (ui.gd pick_key): ↑/↓ tai W/S valitsee,
 ## vahvistaa heti, E vahvistaa, klikkaus vahvistaa, F / Esc sulkee. Valittu peli: game.play_ballgame(peli).
 
@@ -15,12 +15,12 @@ var _opened_frame := 0
 func _ready() -> void:
 	layer = 8
 	var box := Ui.panel(self, "center", 520)
-	Ui.label(box, "PELATAAN YHDESSÄ", 22, Ui.YELLOW)
-	Ui.label(box, "Kaikissa peleissä sama sääntö: pidetään peli käynnissä yhdessä, ja pisin sarja on yhteinen ennätys.", 15)
+	Ui.label(box, "PIHAPELIT", 22, Ui.YELLOW)
+	Ui.label(box, "Pallopeleissä pidetään peli käynnissä yhdessä, ja pisin sarja on yhteinen ennätys. Mölkyssä kilpaillaan, ja hävinnyt hakee halot.", 15)
 	for i in games.size():
 		var g: Node3D = games[i]
 		var b := Ui.button(box, "", func() -> void: _choose(i))
-		b.text = Ui.choice_text(i, "%s (ennätys %d %s)" % [g.title, g.record, g.unit], i == 0)
+		b.text = Ui.choice_text(i, "%s (%s)" % [g.title, g.summary()], i == 0)
 		_btns.append(b)
 	Ui.button(box, "Peruuta (F)", close)
 	_mark()
@@ -30,7 +30,7 @@ func _ready() -> void:
 func _mark() -> void:
 	for i in _btns.size():
 		var g: Node3D = games[i]
-		_btns[i].text = Ui.choice_text(i, "%s (ennätys %d %s)" % [g.title, g.record, g.unit], i == _sel)
+		_btns[i].text = Ui.choice_text(i, "%s (%s)" % [g.title, g.summary()], i == _sel)
 		Ui.mark(_btns[i], i == _sel)
 
 

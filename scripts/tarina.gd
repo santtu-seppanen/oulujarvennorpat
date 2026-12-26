@@ -66,6 +66,8 @@ const POOL := [
 	{"id": "kaari", "text": "Komea virtsan kaari: yli 4 m rinteeseen (Marko yltää, muille mustikoista voimaa)"},
 	{"id": "aurinko", "text": "Katso auringonlasku laiturilta tai etuterassilta"},
 	{"id": "makkara", "text": "Paista täydellinen makkara nuotiolla (hiilloksella, ei liekissä)"},
+	{"id": "molkky", "text": "Pelaa mölkkyä ylämökin edessä loppuun asti (hävinnyt hakee halot)"},
+	{"id": "kitara", "text": "Soita kitaraa nuotiolla (G): vähintään puolet soinnuista kohdalleen"},
 	{"id": "muistelu", "text": "Nuotiolle kuuntelemaan ja kertomaan vähintään kolme \"Muistatko kun\" -tarinaa"},
 	{"id": "trivia", "text": "Ysäritrivia keittiön pöydässä: vastaa oikein vähintään kolmeen kysymykseen"},
 	{"id": "afrikka", "text": "Pelaa Afrikan tähteä keittiön pöydässä loppuun asti (vähintään kolme omaa vuoroa)"},
@@ -155,6 +157,7 @@ func _ready() -> void:
 	_end_layer.add_child(_end_label)
 	game.sun.restarted.connect(func() -> void:
 		game.kortit.reset_weekend()  # uusi viikonloppu: ristiseiskan pisteet alkavat nollasta
+		game.molkky.reset_weekend()
 		begin())
 	begin()
 
@@ -195,6 +198,7 @@ func begin() -> void:
 		game.afrikka.reset()
 		game.tyopuhelu.reset()
 		game.kalastus.reset()
+		game.kitara.reset()
 	_start_no = _day_no()
 	_intro_day = -1
 	_t_table = 0.0
@@ -362,6 +366,7 @@ func _advance_day() -> void:
 	if idx > day:
 		_day_summary(day)
 		game.muistelu.day_ended(day)
+		game.molkky.day_ended()
 		day = idx
 		_dirty = true
 	if _intro_day != day:
@@ -416,9 +421,15 @@ func _finish() -> void:
 	lines.append_array(game.afrikka.ending_lines())
 	lines.append_array(game.tyopuhelu.ending_lines())
 	lines.append_array(game.kalastus.ending_lines())
-	if not game.muistelu.ending_lines().is_empty() or not game.lautapeli.ending_lines().is_empty() \
-			or not game.afrikka.ending_lines().is_empty() or not game.tyopuhelu.ending_lines().is_empty() \
-			or not game.kalastus.ending_lines().is_empty():
+	lines.append_array(game.kitara.ending_lines())
+	lines.append_array(game.molkky.ending_lines())
+	var cup := weekend_cup()
+	if not cup.is_empty():
+		var best: int = cup.max()
+		lines.append("Viikonlopun kilpailu: %s (%s)" % [" ja ".join(range(4).filter(func(p: int) -> bool: return cup[p] == best).map(
+			func(p: int) -> String: return Porukka.CREW[p].name)), ", ".join(range(4).map(func(p: int) -> String:
+			return "%s %d" % [Porukka.CREW[p].name, cup[p]]))])
+	if lines[-1] != "":
 		lines.append("")
 	lines.append("Kamat autoon, mutta peli jatkuu vapaana.")
 	_end_label.text = "\n".join(lines)
@@ -426,6 +437,23 @@ func _finish() -> void:
 	game.loppu.start_win("VIIKONLOPPU PÄÄTTYI\n" + "\n".join(lines).strip_edges())
 	Sfx.play("win", -6.0)
 	_dirty = true
+
+
+## Viikonlopun kokonaiskilpailu: ristiseiskan ja mölkyn sijoituksista 3/2/1/0 pistettä kummastakin (tasatuloksesta samat);
+## tyhjä, jos kumpaakaan ei ole pelattu.
+func weekend_cup() -> Array:
+	var lajit := []
+	if game.kortit.logic.rounds > 0:
+		lajit.append(game.kortit.logic.totals.map(func(v: int) -> int: return -v))  # vähiten pisteitä voittaa
+	if int(game.molkky.viikonloppu.pelit) > 0:
+		lajit.append(game.molkky.viikonloppu.pisteet)
+	if lajit.is_empty():
+		return []
+	var out := [0, 0, 0, 0]
+	for l: Array in lajit:
+		for p in 4:
+			out[p] += 3 - l.filter(func(v: int) -> bool: return v > int(l[p])).size()
+	return out
 
 
 ## Pelin tilasta tunnistettavat suoritukset.
@@ -499,6 +527,8 @@ func _refresh() -> void:
 		var mark := "[x] " if done[day].has(t.id) else ("[~] " if _paused(t.id) else "[ ] ")
 		lines.append(mark + t.text + (" (tauolla)" if mark == "[~] " else ""))
 	lines.append("Maine: %d/100" % game.maine)
+	if game.molkky.velka:
+		lines.append("Hävisit mölkyn: hae halot halkovajasta tänään")
 	if game.muistelu.mood_line() != "":
 		lines.append(game.muistelu.mood_line())
 	lines.append("J: piilota")

@@ -196,6 +196,11 @@ func _on_record() -> void:
 	pass
 
 
+## Pelivalinnassa ja lopussa näytettävä tulos.
+func summary() -> String:
+	return "ennätys %d %s" % [record, unit]
+
+
 # --- Rakentaminen ----------------------------------------------------------------------------------------------
 
 func _ready() -> void:
@@ -350,7 +355,7 @@ func _sync_players() -> void:
 	if active and not was:
 		game.toast("%s! %s" % [title, start_text], 4.0)
 	elif was and not active:
-		game.toast("%s loppui. Ennätys %d %s." % [title, record, unit], 3.0)
+		game.toast("%s loppui: %s." % [title, summary()], 3.0)
 	if not session:
 		_ball.visible = false
 		_shadow.visible = false

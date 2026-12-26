@@ -22,6 +22,8 @@ F	nouse pöydästä / lopeta toiminto
 E / Q	kätkö saunan takana rinteessä: olut / huikka viinaa
 E	halkovajassa halot syliin, löylyhuoneessa halko kiukaaseen; sammunut kiuas sytytetään minipelillä
 A / D, E, P, Enter	sytytys: valitse paikka, aseta klapi / syttö, pelti auki / kiinni, tulitikku (F pois)
+G	nuotiolla: kitara (soinnut A S K L tai nuolet)
+E	ylämökin edessä: pinkiponki, majavapallo tai mölkky (mölkyssä A/D suuntaa, E pohjassa voima, irti heitto)
 E / Q	nuotiolla rannalla: paista makkaraa (A/D siirtää hiilloksella, ei liekkiin) / "Muistatko kun" -tarinat (nuoli ylös / alas tai 1/2/3 + E, F poistuu)
 Q	keittiön pöydässä: lautapelit. Ysäritrivia: vastaukset chattiin (Enter). Afrikan tähti: valikko nuoli ylös / alas + E tai klikkaus (noppa, reitti, kiekon osto, lento). J: ohje missä tahansa pelissä (pääpelissä J piilottaa tehtävät), F nousee pöydästä
 F	lopettaa Spartan pinkiponkin ja amerikanpallon
