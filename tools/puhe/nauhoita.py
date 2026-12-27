@@ -6,7 +6,8 @@ tulee malliäänestä (tools/puhe/malliaanet/), otoista suomen puheentunnistus v
 tehdään macOS:n `say`-äänellä, koska puhemalli sotkee irralliset sanat.
 
 Asennus (kerran): python3.13 -m venv ~/voxcpm && ~/voxcpm/bin/pip install voxcpm "torch==2.11.*" "torchaudio==2.11.*" soundfile librosa scipy
-Käyttö (pelin juuresta):  ~/voxcpm/bin/python tools/puhe/nauhoita.py [--kaikki] [--vain ääni ...]
+Käyttö (pelin juuresta):  ~/voxcpm/bin/python tools/puhe/nauhoita.py [--kaikki] [--epaselvat] [--vain ääni ...]
+- --epaselvat tekee uudet otot lauseille, joissa virhe on yli 15 %, ja vaihtaa vain paremman.
 - valmiit ohitetaan (näytellyt lauseet: tools/puhe/naytellyt.json), joten keskeytynyt ajo jatkuu samalla komennolla.
 Tiedoston nimi: ääni + tekstin MD5:n 10 ensimmäistä merkkiä (sama laskenta kuin scripts/puhe.gd key()).
 Vaatii: macOS, ffmpeg, oggenc (brew install vorbis-tools) ja godot PATHissa. Lopuksi: godot --headless --path . --import
@@ -181,6 +182,7 @@ def reference(engine, voice):
 
 def main():
     force = "--kaikki" in sys.argv
+    redo = "--epaselvat" in sys.argv
     only = sys.argv[sys.argv.index("--vain") + 1:] if "--vain" in sys.argv else None
     os.makedirs(OUT, exist_ok=True)
     done = {} if force or not os.path.exists(DONE) else json.load(open(DONE, encoding="utf-8"))
@@ -193,7 +195,7 @@ def main():
         if " " not in text.strip():
             if force or not os.path.exists(path):
                 words.append((voice, text, path))
-        elif name not in done or not os.path.exists(path):
+        elif name not in done or not os.path.exists(path) or (redo and done[name] > 0.15):
             acted.append((voice, text, name, path))
     print("Näytellään %d lausetta, say-äänellä %d sanaa" % (len(acted), len(words)), flush=True)
     for voice, text, path in words:
@@ -201,9 +203,10 @@ def main():
     engine = Engine() if acted else None
     for n, (voice, text, name, path) in enumerate(acted, 1):
         spoken = re.sub(r"[*♥]", "", text).replace("…", "...").strip()
-        e, y = engine.best(style(voice, text), spoken, int(name[-6:], 16) % 100000, reference(engine, voice))
-        write_ogg(y, engine.sr, path)
-        done[name] = round(e, 3)
+        e, y = engine.best(style(voice, text), spoken, int(name[-6:], 16) % 100000 + (500 if redo else 0), reference(engine, voice))
+        if not redo or name not in done or e < done[name]:
+            write_ogg(y, engine.sr, path)
+            done[name] = round(e, 3)
         with open(DONE, "w", encoding="utf-8") as f:
             json.dump(done, f, indent=0, sort_keys=True)
         print("%d/%d %s virhe %.2f: %s" % (n, len(acted), voice, e, text), flush=True)
