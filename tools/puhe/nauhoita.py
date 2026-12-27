@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""Nauhoittaa pelin käsikirjoitetut repliikit macOS:n `say`-komennolla (assets/puhe/<ääni>_<tiiviste>.ogg).
+"""Nauhoittaa pelin käsikirjoitetut repliikit (assets/puhe/<ääni>_<tiiviste>.ogg).
 
-Käyttö (pelin juuresta):  python3 tools/puhe/nauhoita.py [--kaikki]
-- hakee repliikit pelistä (godot --headless -s tools/puhe/lauseet.gd, lähde scripts/puhe_lauseet.gd),
-- nauhoittaa vain puuttuvat (--kaikki nauhoittaa kaikki uudelleen),
-- muokkaa äänen ffmpegillä (korkeus, tempo, nalkutus) ja pakkaa ogg-muotoon.
+Lauseet näytellään puhemallilla VoxCPM2 (Apache 2.0, OpenBMB), sama tapa kuin Normipäivä Vaalassa -pelissä: hahmon ääni
+tulee malliäänestä (tools/puhe/malliaanet/), otoista suomen puheentunnistus valitsee selvimmän. Laulujen yksittäiset sanat
+tehdään macOS:n `say`-äänellä, koska puhemalli sotkee irralliset sanat.
+
+Asennus (kerran): python3.13 -m venv ~/voxcpm && ~/voxcpm/bin/pip install voxcpm "torch==2.11.*" "torchaudio==2.11.*" soundfile librosa scipy
+Käyttö (pelin juuresta):  ~/voxcpm/bin/python tools/puhe/nauhoita.py [--kaikki] [--vain ääni ...]
+- valmiit ohitetaan (näytellyt lauseet: tools/puhe/naytellyt.json), joten keskeytynyt ajo jatkuu samalla komennolla.
 Tiedoston nimi: ääni + tekstin MD5:n 10 ensimmäistä merkkiä (sama laskenta kuin scripts/puhe.gd key()).
-Vaatii: macOS (say), ffmpeg, oggenc (brew install vorbis-tools) ja godot PATHissa. Päivitä lopuksi tuonti: godot --headless --path . --import
+Vaatii: macOS, ffmpeg, oggenc (brew install vorbis-tools) ja godot PATHissa. Lopuksi: godot --headless --path . --import
 """
 import hashlib
+import json
+import math
 import os
 import re
 import subprocess
@@ -47,7 +52,7 @@ def phrases():
     return res
 
 
-def record(voice, text, path):
+def say(voice, text, path):
     v, wpm, pitch, tempo, nag = VOICES[voice]
     spoken = re.sub(r"[*♥]", "", text).replace("…", "...")
     with tempfile.TemporaryDirectory() as d:
@@ -66,21 +71,143 @@ def record(voice, text, path):
         subprocess.run(["oggenc", "-Q", "-q", "-0.5", "-o", path, wav], check=True)  # ffmpegissä ei ole libvorbista
 
 
+REFS = os.path.join(ROOT, "tools", "puhe", "malliaanet")
+DONE = os.path.join(ROOT, "tools", "puhe", "naytellyt.json")  # näytellyt lauseet: tiedosto -> merkkivirheiden osuus
+OTOT, RIITTAA = 4, 0.05
+
+# Malliäänen kuvaus (santtu ja vaimo ovat valmiina Normipäivä Vaalassa -pelistä).
+ROLES = {
+    "marko": "A Finnish man in his forties, very deep resonant bass voice, calm, dry humour, speaking unhurriedly",
+    "jaakko": "A Finnish man in his thirties, bright clear tenor voice, lively, quick-witted, cheerful",
+    "jukka": "A Finnish man in his sixties, hoarse gravelly baritone, good-natured, slow countryside manner",
+    "esimies": "A Finnish man in his forties, high tight nasal voice, fussy office manager, fast and irritable",
+}
+SAMPLE = "No niin. Tässä sitä taas istutaan, eikä oo kiire mihinkään. Heitä vähän lisää löylyä, niin jutellaan."
+
+
+def style(voice, text):
+    if voice == "esimies":
+        return "nagging on the telephone, irritated, scolding, fast"
+    if voice == "vaimo":
+        return "nagging on the telephone, annoyed, scolding, sharp"
+    if "!" in text:
+        return "excited, loud, shouting to friends outdoors"
+    if "?" in text:
+        return "casual curious question to a friend, relaxed"
+    return "relaxed casual talk among friends at a summer cottage, natural, warm"
+
+
+def clean(s):
+    return re.sub(r"[^a-zåäö]", "", s.lower())
+
+
+def cer(a, b):
+    d = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        p = d[:]
+        d[0] = i
+        for j, z in enumerate(b, 1):
+            d[j] = min(p[j] + 1, d[j - 1] + 1, p[j - 1] + (x != z))
+    return d[-1] / max(1, len(a))
+
+
+class Engine:
+    def __init__(self):
+        import torch
+        from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
+        from voxcpm import VoxCPM
+        asr = "jonatasgrosman/wav2vec2-large-xlsr-53-finnish"
+        self.torch = torch
+        self.tts = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False, optimize=False)
+        self.sr = self.tts.tts_model.sample_rate
+        self.proc, self.asr = Wav2Vec2Processor.from_pretrained(asr), Wav2Vec2ForCTC.from_pretrained(asr).eval()
+
+    def speak(self, instr, text, seed, ref=None):
+        import numpy as np
+        self.torch.manual_seed(seed)
+        np.random.seed(seed)
+        kw = {"reference_wav_path": ref} if ref else {}
+        y = self.tts.generate(text="(%s)%s" % (instr, text), cfg_value=2.0, inference_timesteps=10, **kw)
+        return np.asarray(y, dtype=np.float32).squeeze()
+
+    def hear(self, y):
+        import librosa
+        with self.torch.no_grad():
+            x = librosa.resample(y, orig_sr=self.sr, target_sr=16000)
+            ids = self.asr(self.proc(x, sampling_rate=16000, return_tensors="pt").input_values).logits.argmax(-1)
+        return self.proc.batch_decode(ids)[0]
+
+    def best(self, instr, text, seed, ref):
+        """Selvin otto: pienin merkkivirhe, pieni sakko luonnottomasta kestosta."""
+        res = []
+        for n in range(OTOT):
+            y = self.speak(instr, text, seed + n, ref)
+            e = cer(clean(text), clean(self.hear(y)))
+            length = len(y) / self.sr
+            score = e + 0.03 * abs(math.log2(max(0.3, length) / max(1.0, len(clean(text)) / 12.0)))
+            res.append((score, e, y))
+            if e <= RIITTAA:
+                break
+        return min(res, key=lambda r: r[0])[1:]
+
+
+def write_ogg(y, sr, path):
+    """Hiljaisuus pois reunoilta (38 dB huipun alla), tason tasaus ja ogg."""
+    import numpy as np
+    import soundfile as sf
+    n = int(0.02 * sr)
+    r = np.array([np.sqrt(np.mean(y[i:i + n] ** 2)) for i in range(0, max(1, len(y) - n), n)])
+    k = np.nonzero(r > r.max() * 0.0126)[0]
+    y = y[max(0, k[0] * n - int(0.04 * sr)):min(len(y), (k[-1] + 1) * n + int(0.14 * sr))].copy()
+    f = min(int(0.015 * sr), len(y) // 2)
+    y[:f] *= np.linspace(0, 1, f)
+    y[-f:] *= np.linspace(1, 0, f)
+    with tempfile.TemporaryDirectory() as d:
+        a, b = os.path.join(d, "a.wav"), os.path.join(d, "b.wav")
+        sf.write(a, y, sr)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", a, "-af", "loudnorm=I=-18:TP=-2", "-ar", "32000", "-ac", "1", b], check=True)
+        subprocess.run(["oggenc", "-Q", "-q", "1", "-o", path, b], check=True)
+
+
+def reference(engine, voice):
+    path = os.path.join(REFS, voice + ".flac")
+    if not os.path.exists(path):
+        import soundfile as sf
+        _, y = engine.best(ROLES[voice], SAMPLE, 1000 + len(voice), None)
+        sf.write(path, y, engine.sr)
+        print("malliääni: %s" % voice, flush=True)
+    return path
+
+
 def main():
     force = "--kaikki" in sys.argv
+    only = sys.argv[sys.argv.index("--vain") + 1:] if "--vain" in sys.argv else None
     os.makedirs(OUT, exist_ok=True)
-    todo = []
+    done = {} if force or not os.path.exists(DONE) else json.load(open(DONE, encoding="utf-8"))
+    acted, words = [], []
     for voice, text in phrases():
-        path = os.path.join(OUT, key(voice, text) + ".ogg")
-        if force or not os.path.exists(path):
-            todo.append((voice, text, path))
-    print("Nauhoitetaan %d riviä" % len(todo))
-    for n, (voice, text, path) in enumerate(todo, 1):
-        record(voice, text, path)
-        if n % 50 == 0:
-            print("  %d/%d" % (n, len(todo)))
-    total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT))
-    print("Valmis: %d tiedostoa, %.1f Mt" % (len(os.listdir(OUT)), total / 1e6))
+        if only and voice not in only:
+            continue
+        name = key(voice, text)
+        path = os.path.join(OUT, name + ".ogg")
+        if " " not in text.strip():
+            if force or not os.path.exists(path):
+                words.append((voice, text, path))
+        elif name not in done or not os.path.exists(path):
+            acted.append((voice, text, name, path))
+    print("Näytellään %d lausetta, say-äänellä %d sanaa" % (len(acted), len(words)), flush=True)
+    for voice, text, path in words:
+        say(voice, text, path)
+    engine = Engine() if acted else None
+    for n, (voice, text, name, path) in enumerate(acted, 1):
+        spoken = re.sub(r"[*♥]", "", text).replace("…", "...").strip()
+        e, y = engine.best(style(voice, text), spoken, int(name[-6:], 16) % 100000, reference(engine, voice))
+        write_ogg(y, engine.sr, path)
+        done[name] = round(e, 3)
+        with open(DONE, "w", encoding="utf-8") as f:
+            json.dump(done, f, indent=0, sort_keys=True)
+        print("%d/%d %s virhe %.2f: %s" % (n, len(acted), voice, e, text), flush=True)
+    print("Valmis", flush=True)
 
 
 if __name__ == "__main__":

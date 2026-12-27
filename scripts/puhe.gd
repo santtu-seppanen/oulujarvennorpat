@@ -1,6 +1,6 @@
 extends Node
-## Valmiiksi nauhoitetut puheet: käsikirjoitetut repliikit (tietokoneen hahmot, kohtaukset, oodi, puhelut) on nauhoitettu
-## macOS:n `say`-komennolla (tools/puhe/nauhoita.py) tiedostoihin assets/puhe/<ääni>_<tiiviste>.ogg. Peli ei syntetisoi
+## Valmiiksi nauhoitetut puheet: käsikirjoitetut repliikit (tietokoneen hahmot, kohtaukset, oodi, puhelut) on tehty
+## (tools/puhe/nauhoita.py: lauseet VoxCPM2-puhemallilla, yksittäiset sanat macOS:n `say`-komennolla) tiedostoihin assets/puhe/<ääni>_<tiiviste>.ogg. Peli ei syntetisoi
 ## puhetta itse: pelaajien kirjoittamat viestit ja nauhoittamattomat rivit näkyvät vain tekstinä.
 ## Äänet: santtu, marko, jaakko, jukka (mökkiläiset), esimies (nalkuttava miesääni) ja vaimo (nalkuttava naisääni).
 ## Editorissa nauhoittamattomat rivit kirjataan tiedostoon user://puhe_puuttuu.txt (ääni <tab> teksti).
