@@ -4,6 +4,7 @@ extends CharacterBody3D
 ## Samaa hahmoa ohjaa joko pelaaja (näppäimet) tai tietokone (brain = ai.gd, samat syötteet). Hahmo voi myös
 ## istua penkillä (sit_at), olla sisällä saunassa tai mökissä (set_hidden_inside) ja soutaa kumivenettä (boat).
 
+const Ote := preload("res://scripts/ote.gd")
 const B := preload("res://scripts/build.gd")
 const Looks := preload("res://scripts/looks.gd")
 const Porukka := preload("res://scripts/porukka.gd")
@@ -356,7 +357,9 @@ func _ride(delta: float) -> void:
 		var side := "l" if s > 0.0 else "r"
 		var pole := target + Vector3(0.45 * (1.0 if side == "l" else -1.0), -0.35, 0.1)
 		if not fishing:
-			_body.set_ik("arm_" + side, "upperarm_" + side, "lowerarm_" + side, "hand_" + side, target, pole)
+			# Airon varsi kämmenessä: kämmen päältä, sormet perää kohti.
+			var oar: Vector3 = _body.global_transform.basis.inverse() * (hull.global_transform.basis * Vector3(boat.OARLOCK.x * s - boat.handle_pos(s, ph, input_steer()).x, 0.0, 0.0))
+			Ote.tartu(_body, "_" + side, 0.022, target, oar.normalized(), Vector3.DOWN, Vector3(0, 0, -1), pole)
 		# Jalat ojennettuina pohjalle perää kohti, polvet koukussa (istuma-asennon sääret menisivät pohjan läpi).
 		_body.set_ik("leg_" + side, "thigh_" + side, "calf_" + side, "foot_" + side,
 			_body.to_local(hull.global_transform * boat.foot_pos(s)), _body.to_local(hull.global_transform * boat.knee_pole(s)))

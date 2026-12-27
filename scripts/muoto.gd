@@ -141,6 +141,58 @@ func hila(g: Array, mat: Material, kierto_i := false, taite := TAITE, raita: Mat
 				_kolmio(o, a[j], b[j1], b[j], n[0], n[2], n[3])
 
 
+## Avoin pinta: g[i] on pisterivi (kaikissa sama määrä), eikä rivi kierry umpeen (runkolevy, kansi, lasi). ulos = suunta, jonne
+## pinta keskimäärin näkyy. Normaalit pehmenevät kuten hila():ssa. Kaksipuolinen vain, jos materiaali on.
+func avoin(g: Array, mat: Material, ulos: Vector3, taite := TAITE) -> void:
+	var fi := g.size() - 1
+	var nj: int = (g[0] as PackedVector3Array).size()
+	var fj := nj - 1
+	var r: Array = []
+	for q: PackedVector3Array in g:
+		r.append(tf * q)
+	var fn: Array = []
+	var summa := Vector3.ZERO
+	for i in fi:
+		var a: PackedVector3Array = r[i]
+		var b: PackedVector3Array = r[i + 1]
+		var rivi := PackedVector3Array()
+		for j in fj:
+			var f := (a[j + 1] - b[j]).cross(b[j + 1] - a[j])
+			summa += f
+			rivi.append(f)
+		fn.append(rivi)
+	var merkki := 1.0 if summa.dot(tf.basis * ulos) >= 0.0 else -1.0
+	for i in fi:
+		var rivi: PackedVector3Array = fn[i]
+		for j in fj:
+			rivi[j] = rivi[j].normalized() * merkki
+		fn[i] = rivi
+	var raja := cos(deg_to_rad(taite))
+	var o := _pinta(mat)
+	for i in fi:
+		var a: PackedVector3Array = r[i]
+		var b: PackedVector3Array = r[i + 1]
+		for j in fj:
+			var f: Vector3 = fn[i][j]
+			if f == Vector3.ZERO:
+				continue
+			var n: Array[Vector3] = [f, f, f, f]
+			for k in 4:  # nurkat: (i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)
+				var i2 := i + (-1 if k < 2 else 1)
+				var j2 := j + (-1 if (k == 0 or k == 3) else 1)
+				for q: Vector2i in [Vector2i(i, j2), Vector2i(i2, j), Vector2i(i2, j2)]:
+					if q.x < 0 or q.x >= fi or q.y < 0 or q.y >= fj:
+						continue
+					var f1: Vector3 = fn[q.x][q.y]
+					if f1.dot(f) > raja:
+						n[k] += f1
+				n[k] = n[k].normalized()
+			if a[j] != a[j + 1]:
+				_kolmio(o, a[j], a[j + 1], b[j + 1], n[0], n[1], n[2])
+			if b[j] != b[j + 1]:
+				_kolmio(o, a[j], b[j + 1], b[j], n[0], n[2], n[3])
+
+
 ## Umpinainen pääty: rengas kolmioidaan omassa tasossaan (kelpaa myös kovera muoto). ulos = normaalin suunta.
 func kansi(rengas: PackedVector3Array, ulos: Vector3, mat: Material) -> void:
 	var n := (tf.basis * ulos).normalized()

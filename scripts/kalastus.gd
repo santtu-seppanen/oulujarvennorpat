@@ -16,6 +16,7 @@ const B := preload("res://scripts/build.gd")
 const Terrain := preload("res://scripts/terrain.gd")
 const Mokki := preload("res://scripts/mokki.gd")
 const Vapa := preload("res://scripts/vapa.gd")
+const Ote := preload("res://scripts/ote.gd")
 const Kala := preload("res://scripts/kala3d.gd")
 const Roiskeet := preload("res://scripts/roiskeet.gd")
 
@@ -545,7 +546,7 @@ func _place_rod(delta: float) -> void:
 		var grip := o + right * 0.3 + fwd * 0.28 + bx.y * 1.02
 		var axis := (bx.y + fwd * 0.28 + right * 0.05).normalized()
 		_set_rod(grip, axis, Vapa.OIKEA.x)
-		_hand(body, "r", grip, o + right * 0.6 - fwd * 0.4 + bx.y * 0.9)
+		_hand(body, "r", grip, axis, o + right * 0.6 - fwd * 0.4 + bx.y * 0.9)
 		return
 	var want := 0.65
 	match _state if has_rod() else "":
@@ -561,8 +562,8 @@ func _place_rod(delta: float) -> void:
 	var axis := (fwd * cos(_tilt) + Vector3.UP * sin(_tilt)).normalized()
 	var grip := o + right * 0.08 + (fwd * 0.1 + bx.y * 0.86 if seated else fwd * 0.36 + bx.y * 1.08)
 	_set_rod(grip, axis, Vapa.OIKEA.x)
-	_hand(body, "r", grip, o + right * 0.7 - fwd * 0.2 + bx.y * 0.7)
-	_hand(body, "l", grip - axis * (Vapa.OIKEA.x - Vapa.VASEN.x), o - right * 0.7 - fwd * 0.2 + bx.y * 0.7)
+	_hand(body, "r", grip, axis, o + right * 0.7 - fwd * 0.2 + bx.y * 0.7)
+	_hand(body, "l", grip - axis * (Vapa.OIKEA.x - Vapa.VASEN.x), axis, o - right * 0.7 - fwd * 0.2 + bx.y * 0.7)
 
 
 ## Vapa niin, että kohta at (m tyvestä) on pisteessä p; vapalenkit ja kela alaspäin.
@@ -573,8 +574,13 @@ func _set_rod(p: Vector3, axis: Vector3, at: float) -> void:
 	_rod.global_transform = Transform3D(Basis(y.cross(z), y, z), p - y * at)
 
 
-func _hand(body: Node3D, side: String, p: Vector3, pole: Vector3) -> void:
-	body.set_ik("arm_" + side, "upperarm_" + side, "lowerarm_" + side, "hand_" + side, body.to_local(p), body.to_local(pole))
+## Käsi vavan kahvaan (ote.gd): kämmen painaa vartta sivulta, sormet eteen.
+func _hand(body: Node3D, side: String, p: Vector3, axis: Vector3, pole: Vector3) -> void:
+	var bx := body.global_transform.basis.orthonormalized()
+	var inv := body.global_transform.affine_inverse()
+	var sivu := -bx.x if side == "r" else bx.x
+	var r: float = Vapa.OIKEA.y if side == "r" else Vapa.VASEN.y
+	Ote.tartu(body, "_" + side, r, inv * p, inv.basis * axis, inv.basis * sivu, inv.basis * (-bx.z), inv * pole)
 
 
 func _tip() -> Vector3:

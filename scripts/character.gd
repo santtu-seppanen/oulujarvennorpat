@@ -7,8 +7,10 @@ const ANIM_FILE := "res://assets/characters/UAL1_Standard.glb"
 const REST_HEIGHT := 1.8
 const Mpfb := preload("res://scripts/mpfb_rig.gd")
 const Parta := preload("res://scripts/parta.gd")
+const Vaatteet := preload("res://scripts/vaatteet.gd")
+const Kampaus := preload("res://scripts/kampaus.gd")
 const MPFB_HAIR_SHADER := "res://shaders/mpfb_hair.gdshader"
-const MPFB_CLOTH_SHADER := "res://shaders/mpfb_cloth.gdshader"
+const MPFB_CLOTH_SHADER := "res://shaders/mpfb_paita.gdshader"
 const MPFB_SKIN_SHADER := "res://shaders/mpfb_skin.gdshader"
 
 static var _lib: AnimationLibrary
@@ -47,6 +49,7 @@ var press_boxes: Array = []  # istuimen kontaktilaatikot (normipäivä); tässä
 var _scale := 1.0
 
 var _overrides := {}  # luu -> [akseli hahmon avaruudessa, kulma]
+var _grips := {}  # "_r"/"_l" -> {sormiluu: Quaternion} (ote.gd)
 var _ik := {}  # nimi -> [luu a, luu b, luu c, kohde, polvi/kyynärpää-suunta, loppuluun lisäkierto] (hahmon avaruudessa)
 var _current := ""
 
@@ -82,6 +85,7 @@ func _setup_mpfb(look: Dictionary) -> void:
 	skeleton = model.find_children("*", "Skeleton3D")[0]
 	body_mat = ShaderMaterial.new()
 	var parts := Mpfb.meshes(skeleton)
+	var kenka_mi: MeshInstance3D = null
 	var hair_color: Color = look.get("hair_color", Color(0.25, 0.18, 0.12))
 	var skin: Color = look.get("skin", Color(1.0, 0.95, 0.92))
 	var bare_top: bool = look.has("sleeve_x") and float(look.sleeve_x) < 0.0
@@ -91,6 +95,9 @@ func _setup_mpfb(look: Dictionary) -> void:
 	var shirt_kind := String(look.get("mpfb_shirt", "none" if bare_top else "bikini" if bikini_parts else "tube" if (bikini or look.has("tube_y")) else "long" if (look.has("tracksuit") or look.has("flannel")) else "short"))
 	var pants_kind := String(look.get("mpfb_pants", "bikini" if bikini_parts else "brief" if bikini else "short" if look.has("shorts_y") else "long"))
 	var hair_name: String = Mpfb.HAIR.get(String(look.get("hair", "Hair_SimpleParted")), "")
+	var kampaus := Kampaus.valitse(look, kind)
+	if kampaus != "":
+		hair_name = Kampaus.malli(kampaus)
 	var shoe_n: int = -1 if barefoot else Mpfb.SHOE.get(shoe_type, 5)
 	if not barefoot:
 		model.position.y -= float(Mpfb.SHOE_DROP.get(shoe_n, 0.0)) * _scale
@@ -105,6 +112,7 @@ func _setup_mpfb(look: Dictionary) -> void:
 			show = nm == "shoes%02d" % shoe_n
 			if show:
 				_mpfb_tint(mi, look.get("shoes", Color(0.12, 0.1, 0.1)), 0.7)
+				kenka_mi = mi
 		elif nm.begins_with("Shirt_"):
 			show = nm == "Shirt_" + shirt_kind and shirt_kind != "none"
 			if show:
@@ -127,12 +135,16 @@ func _setup_mpfb(look: Dictionary) -> void:
 				var sm := ShaderMaterial.new()
 				sm.shader = load("res://shaders/mpfb_silma.gdshader")
 				sm.set_shader_parameter("tex", Mpfb.texture_for(Mpfb.mesh_key(mi), _mpfb_kind))
-				sm.set_shader_parameter("iiris", look.get("silmat", Color(0.3, 0.2, 0.12)))
+				sm.set_shader_parameter("iiris", look.get("silmat", _iiris(hair_color, skin)))
 				mi.material_override = sm
 			else:
 				_mpfb_tint(mi, Color.WHITE, 0.25)
 		mi.visible = show
 	naked = pants_kind == "none"
+	if kampaus != "":
+		Kampaus.pue(self, kampaus)
+	# Paita ja pitkät housut istuviksi (vaatteet.gd): helma, pääntie, saumat ja lahkeet kengän päälle.
+	Vaatteet.pue(self, top_mi if shirt_kind in ["short", "long"] else null, pants_mi if pants_kind in ["long", "short"] else null, kenka_mi, look)
 	# Paljas vartalo (mökillä, saunassa, uidessa): jalkaterät ilman kenkiä ja sukuelimet ilman housuja: miehillä MakeHumanin
 	# apugeometria roikkuvine luuketjuineen (_drape_genitals), naisilla rungon pinnasta muotoiltu häpy. Lisäosat samalla
 	# luurangolla (Mpfb.extras), iho samalla tekstuurilla ja sävyllä kuin runko.
@@ -198,6 +210,17 @@ func _mpfb_skin(mi: MeshInstance3D, color: Color, look: Dictionary, kind: String
 	body_mat = sm
 
 
+## Iiriksen väri, kun ulkonäössä ei ole avainta "silmat": MPFB:n silmätekstuurin iiris on tummanpunainen. Tummalla iholla ja
+## noin joka toisella tummatukkaisella ruskea, muilla sininen, harmaa tai vihertävä; samalla hahmolla aina sama.
+static func _iiris(tukka: Color, iho: Color) -> Color:
+	const VAALEAT := [Color(0.22, 0.32, 0.42), Color(0.24, 0.29, 0.33), Color(0.27, 0.3, 0.31), Color(0.25, 0.29, 0.22)]
+	const RUSKEA := Color(0.26, 0.15, 0.08)
+	var h := hash("%s %s" % [tukka.to_html(false), iho.to_html(false)])
+	if iho.get_luminance() < 0.6 or (tukka.v < 0.3 and h % 2 == 0):
+		return RUSKEA
+	return VAALEAT[(h / 2) % VAALEAT.size()]
+
+
 ## Ihon, silmien ja kenkien materiaali: jaettu tekstuuri kerrotaan värillä. rough >= 0 ohittaa karheuden.
 func _mpfb_tint(mi: MeshInstance3D, color: Color, rough: float) -> void:
 	var d := StandardMaterial3D.new()
@@ -211,6 +234,7 @@ func _mpfb_tint(mi: MeshInstance3D, color: Color, rough: float) -> void:
 func _mpfb_cloth(mi: MeshInstance3D, color: Color, look: Dictionary) -> void:
 	var sm := ShaderMaterial.new()
 	sm.shader = load(MPFB_CLOTH_SHADER)
+	sm.set_shader_parameter("paita", 0)
 	sm.set_shader_parameter("color", color)
 	sm.set_shader_parameter("rough", lerpf(0.88, 0.3, clampf(float(look.get("shine", 0.0)), 0.0, 1.0)))
 	if look.get("stripes", false) and look.has("stripe_color"):
@@ -327,6 +351,25 @@ func set_ik_orient(chain: String, orient: Basis, w: float) -> void:
 
 func clear_ik() -> void:
 	_ik.clear()
+	for lr: String in _grips.keys():
+		clear_grip(lr)
+
+
+## Sormet otteeseen (ote.gd); animaatio ei liikuta sormiluita, joten irrotus palauttaa ne lepoon.
+func set_grip(lr: String, rots: Dictionary) -> void:
+	_grips[lr] = rots
+
+
+func clear_grip(lr: String) -> void:
+	for bi: int in _grips.get(lr, {}):
+		skeleton.set_bone_pose_rotation(bi, skeleton.get_bone_rest(bi).basis.get_rotation_quaternion())
+	_grips.erase(lr)
+
+
+## Käsi irti: IK ja ote pois.
+func release_arm(lr: String) -> void:
+	_ik.erase("arm" + lr)
+	clear_grip(lr)
 
 
 ## Luun paikka tämän solmun avaruudessa.
@@ -440,6 +483,9 @@ func _process(delta: float) -> void:
 		var q := Quaternion(axis, o[1])
 		skeleton.set_bone_pose_rotation(i, parent_rot.inverse() * q * parent_rot * skeleton.get_bone_pose_rotation(i))
 	_apply_ik()
+	for lr: String in _grips:
+		for bi: int in _grips[lr]:
+			skeleton.set_bone_pose_rotation(bi, _grips[lr][bi])
 	_drape_genitals(delta)
 
 

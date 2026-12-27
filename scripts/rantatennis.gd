@@ -10,6 +10,7 @@ extends "res://scripts/pallopeli.gd"
 ## hypyllä (välilyönti) yltää korkeisiin palloihin; tietokone ennakoi lyönnin samalla tavalla ja hyppää korkeille.
 
 ## Kenttä ylämökin kehyksessä (x pitkin järven puoleista seinää, v järvelle): mökin maanpuoleinen sivu.
+const Ote := preload("res://scripts/ote.gd")
 const FIELD_C := Vector2(-2.5, -11.0)
 const FIELD_H := Vector2(7.0, 4.5)  # puolikkaat leveydet
 ## Pelipaikat kentän kehyksessä (x, v): salmiakki, naapuriin n. 4,6 m.
@@ -163,8 +164,8 @@ func _give_item(b: CharacterBody3D) -> Node3D:
 	r.add_child(grip)
 	var holder := Node3D.new()
 	holder.add_child(r)
-	r.basis = Basis(Vector3.BACK, -PI * 0.5)
-	b.body().attach("hand_r", holder, Vector3(0.06, 0.0, 0.0))
+	# Varsi (+Y) peukalon puolelle, ote varren keskeltä (grip y = 0,06).
+	Ote.hold(b.body(), "_r", holder, 0.018, Vector3(0, 0.04, 0))
 	return holder
 
 
@@ -282,7 +283,7 @@ func _drop(pl: Dictionary) -> void:
 
 func _clear_arm(b: CharacterBody3D) -> void:
 	var ch: Node3D = b.body()
-	ch._ik.erase("arm_r")
+	ch.release_arm("_r")
 	for bone: String in ["spine_02", "spine_03"]:
 		ch.set_override(bone, Vector3.UP, 0.0)
 

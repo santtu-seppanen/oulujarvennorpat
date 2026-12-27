@@ -107,6 +107,7 @@ func _ready() -> void:
 	_boats()
 	# avoid: pääsilta sivulaitureineen ja T-pää varoalueineen (muskeliveneen automaattiajo kiertää ne).
 	harbor = {"name": "Äpätin venesatama", "pos": P(3.0, 0.0, 19.0), "yaw": 0.0, "deck": P(0.7, DECK, 19.0),
+		"bollards": [P(PIER_W * 0.5 - 0.3, DECK + 0.25, 16.0), P(PIER_W * 0.5 - 0.3, DECK + 0.25, 22.0)],
 		"avoid": [_rect(-14.0, 2.5, -3.5, 31.0), _rect(2.5, 9.5, 24.5, 31.0)]}
 	_light = OmniLight3D.new()
 	_light.position = P(0.0, 4.0, HEAD_V.y - 0.4)

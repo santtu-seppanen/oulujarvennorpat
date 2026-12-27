@@ -8,6 +8,7 @@ extends Node3D
 ## Soinnut lasketaan pelissä näppäiltyinä kielinä (Karplus–Strong), kieli ruutua kohden, jottei peli nykäise.
 ## Moninpeli: viesti "kitara" kertoo, kenellä kitara on ja minkä soinnun hän soitti: kitara näkyy ja kuuluu kaikilla.
 
+const Ote := preload("res://scripts/ote.gd")
 const B := preload("res://scripts/build.gd")
 const Ui := preload("res://scripts/ui.gd")
 const Chat := preload("res://scripts/chat.gd")
@@ -179,8 +180,8 @@ func stop(_why := "") -> void:
 func _give_back() -> void:
 	if holder >= 0:
 		var ch: Node3D = game.crew[holder].body()
-		ch._ik.erase("arm_r")
-		ch._ik.erase("arm_l")
+		ch.release_arm("_r")
+		ch.release_arm("_l")
 	holder = -1
 	_guitar.global_transform = _home
 
@@ -537,7 +538,8 @@ func _place() -> void:
 	var hand := _guitar.to_global(Vector3(0.03, 0.07 - 0.11 * sin(_strum * PI), 0.075))
 	body.set_ik("arm_r", "upperarm_r", "lowerarm_r", "hand_r", body.to_local(hand), body.to_local(o + right * 0.8 + Vector3.UP * (hip.y - o.y) - fwd * 0.2))
 	var fret := _guitar.to_global(Vector3(0.6, -0.03, 0.0))
-	body.set_ik("arm_l", "upperarm_l", "lowerarm_l", "hand_l", body.to_local(fret), body.to_local(o - right * 0.7 + Vector3.UP * (hip.y - o.y - 0.1)))
+	var inv := body.global_transform.affine_inverse()
+	Ote.tartu(body, "_l", 0.022, inv * fret, inv.basis * neck, inv.basis * (face + Vector3.UP * 0.5), inv.basis * (face * 0.3 + Vector3.UP), inv * (o - right * 0.7 + Vector3.UP * (hip.y - o.y - 0.1)))
 
 
 ## Kosketusnäytön napit nuotion ääressä (G ja Q) ja soitossa (F).

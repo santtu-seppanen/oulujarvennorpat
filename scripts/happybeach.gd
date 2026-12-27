@@ -11,6 +11,7 @@ extends Node3D
 ## (järvelle), y on alueen tasosta (pad_y) ylöspäin. Ks. Reitti.cw ja Reitti.wc.
 
 const Kuplat := preload("res://scripts/kuplat.gd")
+const Laituri := preload("res://scripts/laituri_malli.gd")
 const B := preload("res://scripts/build.gd")
 const Latausaika := preload("res://scripts/latausaika.gd")
 const Lisapaketti := preload("res://scripts/lisapaketti.gd")
@@ -161,7 +162,10 @@ const MARINA_TOP := 0.9  # penkereen harja vedenpinnan (y = 0) yläpuolella
 static func jetty_mooring() -> Dictionary:
 	var bw := Reitti.cw(17.2, 57.2)
 	var dw := Reitti.cw(14.7, 56.0)
-	return {"name": "Happy Beachin satama", "pos": Vector3(bw.x, 0.0, bw.y), "yaw": atan2(-Reitti.N.x, -Reitti.N.y),
+	# Kansi on 0,75 m vedenpinnasta (_beach_and_jetty); pollarit veneen keulan ja perän kohdalla.
+	var p1 := Reitti.cw(15.0, 54.8)
+	var p2 := Reitti.cw(15.0, 59.4)
+	return {"name": "Happy Beachin satama", "bollards": [Vector3(p1.x, 1.05, p1.y), Vector3(p2.x, 1.05, p2.y)], "pos": Vector3(bw.x, 0.0, bw.y), "yaw": atan2(-Reitti.N.x, -Reitti.N.y),
 		"deck": Vector3(dw.x, 1.4, dw.y), "avoid": _marina_avoid()}
 
 
@@ -303,6 +307,14 @@ static func ground(a: float, b: float) -> float:
 ## Laatikko paikallisessa kehyksessä; keskipiste (a, y, b), koko (a:n, y:n, b:n suunnassa).
 func _box(c: Vector3, size: Vector3, color: Color, collide := true) -> void:
 	B.box(_root, Vector3(size.x, size.y, size.z), P(c.x, c.y, c.z), color, collide)
+
+
+## Näkymätön törmäyslaatikko (näkyvät osat tulevat mallista).
+func _solid(c: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.position = P(c.x, c.y, c.z)
+	_root.add_child(body)
+	body.add_child(B.box_shape(size))
 
 
 ## Lautavuorattu seinämassa (shaders/rakennus.gdshader): kuten _box, mutta pystylaudoitus ja peiterimat.
@@ -1219,21 +1231,9 @@ func _beach_and_jetty() -> void:
 	var deck_y := maxf(0.75, ground(ja, b0) + pad_y + 0.05)  # kansi 0,75 m vedenpinnan yläpuolella kuten Äpätin sillalla
 	var reach := 26.0
 	var hw := JETTY_W * 0.5
-	_box(Vector3(ja, deck_y - pad_y, b0 + reach * 0.5), Vector3(JETTY_W, 0.1, reach), WOOD)
-	_box(Vector3(ja, deck_y - pad_y - 0.28, b0 + reach * 0.5), Vector3(JETTY_W, 0.35, reach), Color(0, 0, 0, 0), false)
-	var k := 0.0
-	while k <= reach:
-		for s: float in [-hw + 0.12, hw - 0.12]:
-			_box(Vector3(ja + s, deck_y - pad_y - 1.0, b0 + k), Vector3(0.12, 2.0, 0.12), WOOD.darkened(0.3), false)
-		k += 3.5
-	# T-pää (a 8…20) kuten Äpätin sillassa.
-	_box(Vector3(ja, deck_y - pad_y, b0 + reach - 0.7), Vector3(12.0, 0.1, 1.6), WOOD)
-	for pa: float in [8.4, 11.2, 14.0, 16.8, 19.6]:
-		_box(Vector3(pa, deck_y - pad_y - 1.0, b0 + reach - 1.3), Vector3(0.12, 2.0, 0.12), WOOD.darkened(0.3), false)
-		_box(Vector3(pa, deck_y - pad_y - 1.0, b0 + reach - 0.1), Vector3(0.12, 2.0, 0.12), WOOD.darkened(0.3), false)
-	_box(Vector3(ja, deck_y - pad_y + 0.12, b0 + reach), Vector3(12.0, 0.3, 0.1), WOOD.darkened(0.3), false)  # päätyreunus
-	for sa: float in [ja - hw, ja + hw - 0.1]:  # reunapalkit koko sillan matkalla
-		_box(Vector3(sa + 0.05, deck_y - pad_y + 0.01, b0 + reach * 0.5), Vector3(0.1, 0.3, reach), WOOD.darkened(0.3), false)
+	_solid(Vector3(ja, deck_y - pad_y, b0 + reach * 0.5), Vector3(JETTY_W, 0.1, reach))
+	_solid(Vector3(ja, deck_y - pad_y - 0.28, b0 + reach * 0.5), Vector3(JETTY_W, 0.35, reach))
+	_solid(Vector3(ja, deck_y - pad_y, b0 + reach - 0.7), Vector3(12.0, 0.1, 1.6))  # T-pää (a 8…20) kuten Äpätin sillassa
 	_harbor(ja, b0, reach, deck_y - pad_y + 0.05)
 	_marina()
 	_bar_stairs()
@@ -1266,7 +1266,10 @@ func _marina() -> void:
 				pa += rng.randf_range(-w * 0.5, w * 0.5)
 			var sz := Vector3(rng.randf_range(0.8, 1.7), rng.randf_range(0.4, 0.9), rng.randf_range(0.8, 1.7))
 			var basis := Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3)))
-			_batch.add(B.boxm(sz), Transform3D(basis, P(pa, top + 0.05, pb)), rock.darkened(0.2).lerp(Color(0.55, 0.52, 0.48), rng.randf()))
+			var tone := rng.randf()
+			if absf(pa - 14.0) < 2.4 and pb < 56.0:
+				continue  # venelaiturin kansi kulkee penkereen yli: ei lohkareita sen päälle
+			_batch.add(B.boxm(sz), Transform3D(basis, P(pa, top + 0.05, pb)), rock.darkened(0.2).lerp(Color(0.55, 0.52, 0.48), tone))
 	mole.call(-2.0, 50.4, 76.0, 50.4, 4.0)   # rantapenger
 	mole.call(75.0, 50.4, 75.0, 62.0, 4.0)   # itäkärki (sisääntulon eteläpuoli)
 	mole.call(-2.0, 50.4, -2.0, 90.0, 3.5)   # länsimuuri
@@ -1302,66 +1305,17 @@ func _marina() -> void:
 	_box(Vector3(4.0, top + 0.8, 44.0), Vector3(0.08, 1.6, 0.08), WOOD.darkened(0.3), false)
 
 
-## Laiturin yksityiskohdat: leveä purkupaikka päässä, kaiteet, pollarit, renkaat suojana, tikkaat, pelastusrengas,
-## lyhdyt, kyltti, soutuvene ja uimapoijut sekä rantavarasto. Muskeliveneen paikka (jetty_mooring) on laiturin itäkyljessä
+## Laiturin yksityiskohdat (laituri_malli.gd) ja rantavarasto. Muskeliveneen paikka (jetty_mooring) on laiturin itäkyljessä
 ## (a ≈ 16,4, b ≈ 57,2), joten itäpuoli pidetään vapaana ja lisäosat rakennetaan länsipuolelle.
 func _harbor(ja: float, b0: float, reach: float, dy: float) -> void:
-	var steel := Color(0.3, 0.32, 0.35)
 	var wood_d := WOOD.darkened(0.3)
-	var end := b0 + reach
-	# Laudoituksen saumat poikittain.
-	var k := b0 + 0.5
-	while k < end:
-		_batch.add(B.boxm(Vector3(JETTY_W, 0.012, 0.025)), Transform3D(Basis(), P(ja, dy + 0.006, k)), WOOD.darkened(0.3))
-		k += 0.5
-	# Reunapalkit ja tolppien päät laiturin molemmin puolin.
-	for sa: float in [ja - 1.18, ja + 1.18]:
-		_box(Vector3(sa, dy + 0.06, b0 + reach * 0.5), Vector3(0.1, 0.12, reach), wood_d, false)
-	k = b0 + 0.3
-	while k <= end:
-		for sa: float in [ja - 1.1, ja + 1.1]:
-			_box(Vector3(sa, dy + 0.07, k), Vector3(0.16, 0.14, 0.16), wood_d, false)
-		k += 3.5
-	# Kaide laiturin länsireunalla ja päätyosan reunoilla (itäreuna jätetään auki veneen nousulle).
-	for pb in range(int(b0) + 2, int(end), 3):
-		_box(Vector3(ja - 1.12, dy + 0.5, float(pb)), Vector3(0.08, 1.0, 0.08), WOOD.lightened(0.05), false)
-	_box(Vector3(ja - 1.12, dy + 0.95, (b0 + 2.0 + end - 1.0) * 0.5), Vector3(0.07, 0.06, end - b0 - 3.0), WOOD.lightened(0.05), false)
-	_box(Vector3(ja - 1.12, dy + 0.5, (b0 + 2.0 + end - 1.0) * 0.5), Vector3(0.06, 0.05, end - b0 - 3.0), WOOD.lightened(0.05), false)
-	# Pollarit veneen puolella ja päädyssä, sekä rengasfenderit itäkyljessä.
-	for bb: float in [54.8, 57.2, 59.4]:
-		B.mesh(_root, B.cyl(0.1, 0.1, 0.34, 8), P(ja + 1.0, dy + 0.17, bb), steel)
-		B.mesh(_root, B.cyl(0.14, 0.14, 0.06, 8), P(ja + 1.0, dy + 0.36, bb), steel)
-	for fb: float in [54.0, 56.0, 58.0]:
-		B.mesh(_root, B.cyl(0.26, 0.26, 0.2, 10), P(ja + 1.22, dy - 0.28, fb), Color(0.08, 0.08, 0.09), Vector3(0, 0, 90))
-	# Tikkaat veteen luoteiskulmassa ja pelastusrengas pylväässä.
-	for rb: float in [end - 0.2, end - 2.6]:
-		B.mesh(_root, B.cyl(0.02, 0.02, 1.2, 6), P(9.3, dy - 0.45, rb), steel)
-	for rr in 4:
-		B.mesh(_root, B.cyl(0.02, 0.02, 0.0 + 2.4, 6), P(9.3, dy - 0.7 - rr * 0.0, end - 1.4 - 1.2 + rr * 0.8), steel, Vector3(90, 0, 0))
-	_box(Vector3(ja - 1.12, dy + 1.4, b0 + 3.0), Vector3(0.08, 1.8, 0.08), Color(0.85, 0.85, 0.85), false)
-	B.mesh(_root, B.cyl(0.32, 0.32, 0.08, 14), P(ja - 1.06, dy + 1.5, b0 + 3.0), Color(0.95, 0.35, 0.12), Vector3(0, 0, 90))
-	# Lyhtypylväät: kaksi laiturilla ja yksi päässä (iltaisin päällä, set_lamp).
-	for lb: float in [b0 + 6.0, end - 0.3]:
-		_box(Vector3(ja - 1.12, dy + 1.4, lb), Vector3(0.07, 2.8, 0.07), Color(0.3, 0.3, 0.32), false)
-		_lamp_bulb(P(ja - 1.12, dy + 2.85, lb))
-	# Kyltti laiturin juuressa ja ankkuri koristeena.
+	var lamput := Laituri.rakenna(_root, func(a: float, y: float, b: float) -> Vector3: return P(a, y, b), ja, b0, reach, dy, -pad_y, ground)
+	for p: Vector3 in lamput:
+		_lamp_bulb(p)
 	var sg := B.sign_plate(_root, "HAPPY BEACH\nVENELAITURI", TRIM, Color.WHITE, 0.2, 38, Color(0.95, 0.9, 0.5))
 	sg.position = P(ja - 1.6, dy + 1.35, b0 + 0.4)
 	sg.rotation.y = PI
 	_box(Vector3(ja - 1.6, dy + 0.65, b0 + 0.4), Vector3(0.08, 1.3, 0.08), wood_d, false)
-	# Soutuvene köysin laiturin länsikyljessä ja uimapoijut.
-	var boat := Node3D.new()
-	boat.position = P(ja - 3.2, -pad_y, b0 + 8.0)
-	boat.rotation.y = 0.12
-	_root.add_child(boat)
-	B.mesh(boat, B.boxm(Vector3(1.3, 0.4, 3.2)), Vector3(0, 0.0, 0), Color(0.75, 0.45, 0.22))
-	B.mesh(boat, B.boxm(Vector3(1.1, 0.05, 3.0)), Vector3(0, 0.19, 0), Color(0.9, 0.85, 0.7))
-	B.mesh(boat, B.boxm(Vector3(1.1, 0.06, 0.3)), Vector3(0, 0.26, 0.2), WOOD)
-	B.mesh(boat, B.boxm(Vector3(0.05, 0.05, 1.8)), Vector3(0.55, 0.3, 0.2), WOOD, Vector3(0, 0, 0))
-	B.mesh(_root, B.cyl(0.015, 0.015, 3.0, 4), P(ja - 1.7, dy - 0.15, b0 + 8.0), Color(0.8, 0.75, 0.6), Vector3(0, 0, 90))
-	for i in 4:
-		var pb := b0 + 3.0 + i * 4.0
-		B.mesh(_root, B.sphere(0.2, 8), P(ja - 9.0, -pad_y, pb), Color(0.95, 0.3, 0.1) if i % 2 == 0 else Color.WHITE)
 	# Rantavarasto laiturin juurella: pieni punainen vaja, polttopuuvaja ja pelastusveneen kannatin.
 	var sa := 8.0
 	var sb := 41.8

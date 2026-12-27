@@ -40,12 +40,20 @@ func _process(_delta: float) -> bool:
 	if frames < 60:
 		return false
 	var h: Node3D = main.world.happy
+	if frames == 60:
+		h.ensure_built()
+		main.muskelivene.place(1)
 	if shots.is_empty():
 		# [nimi, kamera, kohde, sisällä]
 		shots = [
 			["ulko_tielta", _w(-12.0, 1.7, 3.0), _w(-4.0, 2.5, 12.0), false],
 			["ulko_kulma", _w(6.0, 1.7, 6.0), _w(-3.0, 2.5, 12.0), false],
 			["ulko_jarvelta", _w(-4.0, 2.0, 27.0), _w(-3.0, 3.0, 14.0), false],
+			["laituri_sivu", _w(24.0, 3.0, 53.0), _w(14.0, 0.5, 58.0), false],
+			["laituri_paa", _w(3.0, 3.5, 80.0), _w(13.0, 0.5, 65.0), false],
+			["laituri_kannelta", _w(14.3, 2.6, 49.0), _w(13.4, 0.8, 62.0), false],
+			["vene_laiturissa", _w(19.5, 2.6, 61.5), _w(16.0, 0.8, 56.5), false],
+			["vene_ylhaalta", _w(20.0, 6.5, 52.0), _w(17.2, 0.5, 57.2), false],
 			["teltta_poyta", _y(-6.2, 2.2, 2.2), _y(-4.9, 0.25, 0.9), false],
 			["sisa_lahelta", Vector3.ZERO, h.world_at(-8.6, 13.4), true],
 			["sisa_baari", Vector3.ZERO, h.world_at(-3.0, 12.5), true],
